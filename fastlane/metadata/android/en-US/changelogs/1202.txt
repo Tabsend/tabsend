@@ -1,0 +1,2 @@
+Fixed: History pictures now load for links on more sites.
+Fixes and small improvements.

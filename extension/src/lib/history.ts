@@ -376,3 +376,19 @@ export function splitLatest(
   }
   return { latest, earlier }
 }
+
+/**
+ * Drop a tab that never arrived once a newer row carries the same link: "Send again" (to the same device or another one)
+ * settled it, so the failure is no longer news. Rows are newest first.
+ */
+export function withoutResent(rows: readonly HistoryRow[]): HistoryRow[] {
+  const sentLater = new Set<string>()
+  const kept: HistoryRow[] = []
+  for (const row of rows) {
+    const mine = row.url !== undefined
+    if (mine && row.state === 'never-arrived' && sentLater.has(row.url as string)) continue
+    kept.push(row)
+    if (mine) sentLater.add(row.url as string)
+  }
+  return kept
+}

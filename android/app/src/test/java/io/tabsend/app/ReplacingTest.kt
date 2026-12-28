@@ -46,19 +46,40 @@ class ReplacingTest {
     @Serializable
     private data class Vectors(val cases: List<Case>)
 
+    /** A case of `replacing-others.json`: the "Replaced by …?" line on any device's list. */
+    @Serializable
+    private data class OthersCase(
+        val name: String,
+        val viewerId: String,
+        val removed: List<String>,
+        val kept: List<String>,
+        val now: String,
+        val list: List<ListEntry>,
+        val expect: List<List<String>>,
+    )
+
+    @Serializable
+    private data class OthersVectors(val cases: List<OthersCase>)
+
+    private val json = Json { ignoreUnknownKeys = true }
+
     private val vectors: Vectors by lazy {
-        Json { ignoreUnknownKeys = true }.decodeFromString(Vectors.serializer(), vectorFile().readText())
+        json.decodeFromString(Vectors.serializer(), vectorFile("replacing-devices.json").readText())
+    }
+
+    private val othersVectors: OthersVectors by lazy {
+        json.decodeFromString(OthersVectors.serializer(), vectorFile("replacing-others.json").readText())
     }
 
     /** Walk up from wherever Gradle runs the test until the shared vector is found. */
-    private fun vectorFile(): File {
+    private fun vectorFile(name: String): File {
         var dir: File? = File("").absoluteFile
         while (dir != null) {
-            val candidate = File(dir, "shared/vectors/replacing-devices.json")
+            val candidate = File(dir, "shared/vectors/$name")
             if (candidate.isFile) return candidate
             dir = dir.parentFile
         }
-        error("shared/vectors/replacing-devices.json not found above ${File("").absolutePath}")
+        error("shared/vectors/$name not found above ${File("").absolutePath}")
     }
 
     /** The rule reads id, label, kind, presence, lastSeenAt and createdAt; the rest is a fixture. */
@@ -82,6 +103,28 @@ class ReplacingTest {
             val got = Replacing.findReplacedSelf(c.selfId, c.list.map { it.endpoint() }, c.removed, now)
             assertEquals(c.name, c.expect, got?.id)
         }
+    }
+
+    @Test
+    fun `every shared others case gives the expected pairs`() {
+        assertTrue(othersVectors.cases.size > 10)
+        for (c in othersVectors.cases) {
+            val now = parseIsoMillis(c.now) ?: error("bad now in ${c.name}")
+            val got = Replacing.findReplacedOthers(c.viewerId, c.list.map { it.endpoint() }, c.removed, c.kept, now)
+            assertEquals(c.name, c.expect, got.map { listOf(it.old.id, it.newer.id) })
+        }
+    }
+
+    @Test
+    fun `a name clash is the old name or the old name plus the counter`() {
+        assertTrue(Replacing.isNameClash("Dia 2 · Mac", "Dia · Mac"))
+        assertTrue(Replacing.isNameClash("S24 von Benjamin 2", "S24 von Benjamin"))
+        assertTrue(Replacing.isNameClash("dia · mac", "Dia · Mac"))
+        assertFalse(Replacing.isNameClash("Dia 2 · Mac", "Dia · Other Mac"))
+        // A name that already ends in a number continues its own series: never a clash.
+        assertFalse(Replacing.isNameClash("Pixel 9", "Pixel 8"))
+        assertFalse(Replacing.isNameClash("Dia 3 · Mac", "Dia 2 · Mac"))
+        assertFalse(Replacing.isNameClash("Dia 2 · Mac", ""))
     }
 
     @Test
@@ -240,13 +283,33 @@ class ReplacingTest {
     }
 
     @Test
+    fun `the Replaced by line uses the row's Remove, and Keep only hides it here`() {
+        val rows = body("private fun renderDevices(")
+        assertTrue(rows.contains("Replacing.findReplacedOthers("))
+        assertTrue(rows.contains("store.keptReplaced"))
+        val line = body("private fun replacedLine(")
+        // The ordinary Remove with its question, for the old entry only.
+        assertTrue(line.contains("setOnClickListener { confirmRemove(old.id, old.label) }"))
+        assertFalse(line.contains("removeDevice("))
+        assertFalse(line.contains("pair.newer.id"))
+        val keep = body("private fun keepReplaced(")
+        assertTrue(keep.contains("store.keptReplaced = store.keptReplaced + oldId"))
+        // Nothing here answers, confirms or accepts any device (L1), nor talks to the relay.
+        val answers = Regex("""\.(confirm|confirmReview|accept|dismissVanished)\(""")
+        for (code in listOf(line, keep)) {
+            assertFalse(answers.containsMatchIn(code))
+            assertFalse(code.contains("ApiClient"))
+        }
+    }
+
+    @Test
     fun `the offer is asked only after this phone's own pairing`() {
         // Set in one place, the pairing's success, and spent by the first device list.
         assertEquals(1, Regex("""replaceOfferPending = true""").findAll(activity).count())
         assertTrue(body("private fun pair(").contains("replaceOfferPending = true"))
         val load = body("private fun loadDevices(")
         assertTrue(load.contains("replaceOfferPending = false"))
-        assertTrue(load.contains("if (fetched) offerReplace(endpoints, reg)"))
+        assertTrue(load.contains("if (fetched) asked = offerReplace(endpoints, reg)"))
         // Its definition and that one call, nothing else.
         assertEquals(2, Regex("""\bofferReplace\(""").findAll(activity).count())
     }

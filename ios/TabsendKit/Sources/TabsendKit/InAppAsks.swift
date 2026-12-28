@@ -89,6 +89,8 @@ public enum InAppAsks {
     /// - Hosted with no plan known yet: never.
     /// - Self-hosted (no plan): plain, after 30 days since the paired Home first showed and
     ///   with two or more devices.
+    /// - Never while the tip to put Tabsend first is on Home (P-32 item 4): one card at a
+    ///   time, the tip first.
     /// Tabsend's own relays. The extension, console and Android use the same two names.
     private static let hostedHosts: Set<String> = ["app.tabsend.org", "demo.tabsend.org"]
 
@@ -109,9 +111,10 @@ public enum InAppAsks {
         lastReviewAskAt: Date?,
         reviewAskedThisSession: Bool,
         relayIsHosted: Bool = false,
+        pinTipShowing: Bool = false,
         now: Date
     ) -> Variant? {
-        if reviewAskedThisSession { return nil }
+        if pinTipShowing || reviewAskedThisSession { return nil }
         if let handledAt, now.timeIntervalSince(handledAt) < shareBoxHiddenFor { return nil }
         if let last = lastReviewAskAt, abs(now.timeIntervalSince(last)) < askGap { return nil }
         switch plan {
@@ -131,7 +134,8 @@ public enum InAppAsks {
     // MARK: the review ask
 
     /// Whether Apple's review pop-up may be requested now. There is no question first
-    /// (App Store Guideline 5.6.1); the system decides whether to show it.
+    /// (App Store Guideline 5.6.1); the system decides whether to show it. Not while the tip
+    /// to put Tabsend first is on Home (P-32 item 4): one at a time, the tip first.
     public static func reviewAsk(
         lastSuccessfulSendAt: Date?,
         firstHomeAt: Date?,
@@ -141,9 +145,12 @@ public enum InAppAsks {
         shareBoxShownThisSession: Bool,
         reviewAskedThisSession: Bool,
         errorShowing: Bool,
+        pinTipShowing: Bool = false,
         now: Date
     ) -> Bool {
-        if errorShowing || shareBoxShownThisSession || reviewAskedThisSession { return false }
+        if pinTipShowing || errorShowing || shareBoxShownThisSession || reviewAskedThisSession {
+            return false
+        }
         guard let sent = lastSuccessfulSendAt else { return false }
         let sinceSend = now.timeIntervalSince(sent)
         guard sinceSend >= -60, sinceSend <= recentSendWindow else { return false }

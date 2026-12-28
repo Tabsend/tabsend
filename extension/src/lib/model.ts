@@ -280,6 +280,12 @@ export interface ReplaceOffer {
   /** The browser half, "Dia", for the question and the button. */
   appName: string
   lastSeenAt: string
+  /**
+   * Last seen within the day before this browser paired: offered only because the
+   * relay had to rename this browser (`isNameClash`, a quick reinstall). The body
+   * then says it went offline shortly before, not "since <today>".
+   */
+  recent: boolean
 }
 
 // --- page <-> SW RPC ------------------------------------------------------
@@ -309,6 +315,8 @@ export type RpcRequest =
   | { type: 'dismissVanished'; endpointId: string }
   // "Dismiss" on a device that isn't connected any more (PLANS.md P-20). Local only.
   | { type: 'dismissUnreachable'; endpointId: string }
+  // "Keep" on a "Replaced by Dia 2?" row line (PLANS.md P-31 item 5). Local only.
+  | { type: 'keepDevice'; endpointId: string }
   // The reset that waits (PLANS.md P-18 item 12): stop it at the relay, or answer
   // "It was me" for this one request on this browser only.
   | { type: 'stopGroupReset' }
@@ -402,14 +410,20 @@ export interface DeviceRow {
   label: string
   deviceName?: string
   isSelf: boolean
-  /** Online AND recently enough confirmed to say so — false whenever unknown. */
-  online: boolean
-  /** False when the endpoint snapshot is too old to claim presence from. */
-  presenceKnown: boolean
-  /** e.g. "online", "last seen 2h ago", or "inactive" past the stale horizon. */
-  presenceLabel: string
+  /**
+   * Not open now and last seen past the stale horizon (policy.ts): the row says
+   * "Not used in 30 days". A row says nothing else about another device's status
+   * unless something is wrong (owner ruling 2026-11-12).
+   */
+  stale: boolean
   /** Google or Apple proved Tabsend uninstalled on this phone (P-31 item 3). */
   uninstalled?: boolean
+  /**
+   * A newer entry with this one's name seems to have replaced it (`findReplacedOthers`,
+   * P-31 item 5): the row says "Replaced by {name}? Not online since {date}." with
+   * Remove and Keep. `name` is the newer entry's app half, `lastSeenAt` this row's.
+   */
+  replacedBy?: { name: string; lastSeenAt: string }
 }
 
 /**
@@ -435,16 +449,9 @@ export interface ChooserRow {
   endpoint: Endpoint
   isPrimary: boolean
   isRecent: boolean
-  /** Offline past the stale horizon (policy.ts) — likely a reinstalled/abandoned
-   *  profile. Still a valid target (presence non-gating); just visibly aged. */
+  /** Offline past the stale horizon (policy.ts), likely a reinstalled or abandoned
+   *  profile: "Not used in 30 days". Still a valid target; just visibly aged. */
   stale: boolean
-  /**
-   * Whether `endpoint.presence` is recent enough to show as fact. False once the
-   * cached snapshot outlives the relay's own online window (policy.ts), which is
-   * what happens during an outage — the dot then says "unknown" instead of
-   * repeating a verdict nobody can check.
-   */
-  presenceKnown: boolean
   /** A send to it found the relay no longer has it (PLANS.md P-20). */
   unreachable?: boolean
 }
@@ -518,8 +525,6 @@ export interface SendResult {
    * before telling anyone it was sent.
    */
   ok: boolean
-  /** true when accepted by the relay but the target was offline (queued to deliver on wake). */
-  queued: boolean
   /** true when the source itself couldn't reach the relay (held in the outbound queue). */
   offline: boolean
   targetLabel?: string

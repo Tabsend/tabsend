@@ -1,7 +1,7 @@
 {
   "badge.titleLine": {
     "message": "{headline}. {detail}",
-    "description": "Toolbar icon tooltip after a send, when the outcome has two parts. {headline} is the first sentence (e.g. “Sent to Pixel 9”) and {detail} the second (e.g. “Opens when it wakes”). The full stop after {headline} is part of this message."
+    "description": "Toolbar icon tooltip after a send, when the outcome has two parts. {headline} is the first sentence (e.g. “Sent to Pixel 9”) and {detail} the second (e.g. “The relay refused 1.”). The full stop after {headline} is part of this message."
   },
   "badge.unreadOverflow": {
     "message": "9+",

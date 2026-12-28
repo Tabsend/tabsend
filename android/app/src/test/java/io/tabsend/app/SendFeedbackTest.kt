@@ -45,19 +45,22 @@ class SendFeedbackTest {
 
     @Test
     fun `says Sent only when the relay actually took it`() {
-        val banner = Feedback.banner(EN, SendOutcomeView(ok = true, queued = false, targetLabel = label, title = title))
+        val banner = Feedback.banner(EN, SendOutcomeView(ok = true, targetLabel = label, title = title))
         assertEquals(SendTone.SUCCESS, banner.tone)
         assertEquals("Sent to Arc · Mac mini", banner.headline)
         assertEquals(title, banner.title)
         assertNull(banner.detail)
     }
 
+    // Owner ruling 2026-11-12: whether the target is open is not ours to say. The relay has
+    // the tab, so a send to a closed device confirms exactly like any other.
     @Test
-    fun `an asleep target is still a success - the relay has it`() {
-        val banner = Feedback.banner(EN, SendOutcomeView(ok = true, queued = true, targetLabel = label))
+    fun `a send to a closed device confirms Sent to X`() {
+        val banner = Feedback.banner(EN, SendOutcomeView(ok = true, targetLabel = label))
         assertEquals(SendTone.SUCCESS, banner.tone)
         assertEquals("Sent to Arc · Mac mini", banner.headline)
         assertNull(banner.detail)
+        assertFalse(banner.headline.contains("wakes"))
     }
 
     /** THE regression: a dead relay used to return ok=true and render as "Sent". */
@@ -65,7 +68,7 @@ class SendFeedbackTest {
     fun `a tab merely held on this phone is pending, never Sent`() {
         val banner = Feedback.banner(EN, 
             SendOutcomeView(
-                ok = true, queued = false, targetLabel = label, title = title,
+                ok = true, targetLabel = label, title = title,
                 failure = SendFailure.RelayUnreachable("http://192.168.1.50:8787"),
             ),
         )
@@ -79,7 +82,7 @@ class SendFeedbackTest {
     fun `a refusal needs the user, so it reads as an error`() {
         val banner = Feedback.banner(EN, 
             SendOutcomeView(
-                ok = false, queued = false, targetLabel = label,
+                ok = false, targetLabel = label,
                 failure = SendFailure.RelayRejected("unknown_target"),
             ),
         )
@@ -91,8 +94,8 @@ class SendFeedbackTest {
 
     @Test
     fun `carries the tab title so the user knows WHICH tab it means`() {
-        assertEquals(title, Feedback.banner(EN, SendOutcomeView(true, false, label, title)).title)
-        assertNull(Feedback.banner(EN, SendOutcomeView(true, false, label)).title)
+        assertEquals(title, Feedback.banner(EN, SendOutcomeView(true, label, title)).title)
+        assertNull(Feedback.banner(EN, SendOutcomeView(true, label)).title)
     }
 
     // --- the diagnosis ------------------------------------------------------
@@ -271,7 +274,7 @@ class SendFeedbackTest {
     fun `giving up reads as an error, not as a tab still on its way`() {
         val banner = Feedback.banner(EN, 
             SendOutcomeView(
-                ok = false, queued = false, targetLabel = label, title = title,
+                ok = false, targetLabel = label, title = title,
                 failure = SendFailure.GaveUp(GaveUpReason.TOO_OLD),
             ),
         )
@@ -317,7 +320,7 @@ class SendFeedbackTest {
     fun `a cap refusal reads as pending and promises the retry`() {
         val banner = Feedback.banner(EN, 
             SendOutcomeView(
-                ok = true, queued = false, targetLabel = label, title = title,
+                ok = true, targetLabel = label, title = title,
                 failure = SendFailure.RelayRejected("limit_reached", "sends_per_window"),
             ),
         )
@@ -355,7 +358,7 @@ class SendFeedbackTest {
     fun `a busy relay reads as pending and promises the retry`() {
         val banner = Feedback.banner(EN, 
             SendOutcomeView(
-                ok = true, queued = false, targetLabel = label, title = title,
+                ok = true, targetLabel = label, title = title,
                 failure = SendFailure.RelayBusy,
             ),
         )

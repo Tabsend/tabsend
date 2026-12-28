@@ -37,10 +37,8 @@ function item(id: string, sourceLabel: string): InboxItem {
 
 describe('feedback copy (INTERACTION_FLOWS §4 table)', () => {
   it('matches the exact strings', () => {
-    expect(feedbackCopy.sentOnline('Chrome · Work')).toBe('Sent to Chrome · Work')
-    expect(feedbackCopy.sentOffline('Chrome · Work')).toBe(
-      'Sent to Chrome · Work — opens when it wakes',
-    )
+    expect(feedbackCopy.sent('Chrome · Work')).toBe('Sent to Chrome · Work')
+    expect(feedbackCopy.sentMulti(3)).toBe('Sent to 3 devices')
     expect(feedbackCopy.sourceOffline()).toBe("No connection — will send when you're back online")
     expect(feedbackCopy.noDevices()).toBe('No devices yet — pair one to start sending')
     expect(feedbackCopy.hardError()).toBe("Couldn't send — check Tabsend is still linked")
@@ -87,23 +85,19 @@ describe('pairingErrorLine', () => {
 
 describe('sendFeedbackLine', () => {
   const label = 'Firefox · Laptop'
-  it('online → sent', () => {
-    expect(sendFeedbackLine({ ok: true, queued: false, offline: false, targetLabel: label })).toBe(
+  // Open or closed, the target gets the same plain line (owner ruling 2026-11-12).
+  it('relay took it → sent', () => {
+    expect(sendFeedbackLine({ ok: true, offline: false, targetLabel: label })).toBe(
       'Sent to Firefox · Laptop',
     )
   })
-  it('target offline → opens when it wakes', () => {
-    expect(sendFeedbackLine({ ok: true, queued: true, offline: false, targetLabel: label })).toBe(
-      'Sent to Firefox · Laptop — opens when it wakes',
-    )
-  })
   it('source offline → will send when back online', () => {
-    expect(sendFeedbackLine({ ok: true, queued: false, offline: true, targetLabel: label })).toBe(
+    expect(sendFeedbackLine({ ok: true, offline: true, targetLabel: label })).toBe(
       "No connection — will send when you're back online",
     )
   })
   it('failure → hard error', () => {
-    expect(sendFeedbackLine({ ok: false, queued: false, offline: false, targetLabel: label })).toBe(
+    expect(sendFeedbackLine({ ok: false, offline: false, targetLabel: label })).toBe(
       "Couldn't send — check Tabsend is still linked",
     )
   })
@@ -114,7 +108,6 @@ describe('sendFeedbackLine', () => {
     expect(
       sendFeedbackLine({
         ok: true,
-        queued: false,
         offline: true,
         targetLabel: label,
         failure: { kind: 'relay-unreachable', relayUrl: 'http://192.168.1.50:8787' },
@@ -262,7 +255,6 @@ describe('given up on', () => {
   it('reads as an error, not as a tab that is still on its way', () => {
     const banner = sendBanner({
       ok: false,
-      queued: false,
       offline: false,
       targetLabel: 'Arc · Mac mini',
       failure: { kind: 'given-up', reason: 'too-old' },
@@ -301,7 +293,6 @@ describe('a busy relay is held, not refused', () => {
   it('reads as pending, so nothing tells the user to send it again by hand', () => {
     const banner = sendBanner({
       ok: true,
-      queued: false,
       offline: true,
       targetLabel: 'Arc · Mac mini',
       failure: { kind: 'relay-busy' },
@@ -380,7 +371,6 @@ describe('a cap refusal is a wait, not a refusal', () => {
   it('reads as pending, so nothing tells the user to send it again by hand', () => {
     const banner = sendBanner({
       ok: true,
-      queued: false,
       offline: false,
       targetLabel: 'Arc · Mac mini',
       failure: { kind: 'relay-rejected', reason: 'limit_reached', limit: 'sends_per_window' },
@@ -395,7 +385,6 @@ describe('a cap refusal is a wait, not a refusal', () => {
   it('a partial batch names the cap instead of counting refusals', () => {
     const banner = sendBanner({
       ok: true,
-      queued: false,
       offline: false,
       targetLabel: 'Pixel · Phone',
       count: 3,
@@ -447,7 +436,6 @@ describe('the device cap turning a browser away', () => {
     expect(isRecoverableFailure({ kind: 'relay-error', code: 'limit_reached' })).toBe(false)
     const banner = sendBanner({
       ok: false,
-      queued: false,
       offline: false,
       targetLabel: 'Arc · Mac mini',
       failure: { kind: 'relay-error', code: 'limit_reached' },
@@ -470,7 +458,6 @@ describe('sendBanner', () => {
   it('says "Sent" only when the relay actually took it', () => {
     const banner = sendBanner({
       ok: true,
-      queued: false,
       offline: false,
       targetLabel: label,
       title,
@@ -478,17 +465,16 @@ describe('sendBanner', () => {
     expect(banner).toEqual({ tone: 'success', headline: 'Sent to Arc · Mac mini', title })
   })
 
-  it('an asleep target is still a success — the relay has it', () => {
-    const banner = sendBanner({ ok: true, queued: true, offline: false, targetLabel: label })
-    expect(banner.tone).toBe('success')
-    expect(banner.detail).toBe('Opens when it wakes')
+  // Nobody here knows whether a closed device will wake for it, so no caveat (2026-11-12).
+  it('a send to a closed device confirms the plain "Sent to X"', () => {
+    const banner = sendBanner({ ok: true, offline: false, targetLabel: label })
+    expect(banner).toEqual({ tone: 'success', headline: 'Sent to Arc · Mac mini' })
   })
 
   // THE regression: a dead relay used to return ok:true and render as "Sent".
   it('a tab merely held locally is pending, never "Sent"', () => {
     const banner = sendBanner({
       ok: true,
-      queued: false,
       offline: true,
       targetLabel: label,
       title,
@@ -503,7 +489,6 @@ describe('sendBanner', () => {
   it('a refusal needs the user, so it reads as an error', () => {
     const banner = sendBanner({
       ok: false,
-      queued: false,
       offline: false,
       targetLabel: label,
       failure: { kind: 'relay-rejected', reason: 'unknown_target' },
@@ -515,8 +500,8 @@ describe('sendBanner', () => {
   })
 
   it('carries the tab title so the user knows WHICH tab it means', () => {
-    expect(sendBanner({ ok: true, queued: false, offline: false, title }).title).toBe(title)
-    expect(sendBanner({ ok: true, queued: false, offline: false }).title).toBeUndefined()
+    expect(sendBanner({ ok: true, offline: false, title }).title).toBe(title)
+    expect(sendBanner({ ok: true, offline: false }).title).toBeUndefined()
   })
 
   it('the undo-window banner promises nothing — nothing has been sent yet', () => {
@@ -534,7 +519,6 @@ describe('multi-tab copy', () => {
   it('counts the batch when it all went', () => {
     const banner = sendBanner({
       ok: true,
-      queued: false,
       offline: false,
       targetLabel: label,
       count: 3,
@@ -542,23 +526,9 @@ describe('multi-tab copy', () => {
     expect(banner).toEqual({ tone: 'success', headline: 'Sent 3 tabs to Pixel · Phone' })
   })
 
-  it('an asleep target pluralizes the caveat', () => {
-    const banner = sendBanner({
-      ok: true,
-      queued: true,
-      offline: false,
-      targetLabel: label,
-      count: 3,
-    })
-    expect(banner.tone).toBe('success')
-    expect(banner.headline).toBe('Sent 3 tabs to Pixel · Phone')
-    expect(banner.detail).toBe('They open when it wakes')
-  })
-
   it('a partial delivery says both halves and never rounds up to "Sent 3"', () => {
     const banner = sendBanner({
       ok: true,
-      queued: false,
       offline: false,
       targetLabel: label,
       count: 3,
@@ -573,7 +543,6 @@ describe('multi-tab copy', () => {
   it('a batch held locally counts the tabs and pluralizes the promise', () => {
     const banner = sendBanner({
       ok: true,
-      queued: false,
       offline: true,
       targetLabel: label,
       count: 3,
@@ -589,7 +558,6 @@ describe('multi-tab copy', () => {
   it('a full-batch refusal counts the tabs in the error headline', () => {
     const banner = sendBanner({
       ok: false,
-      queued: false,
       offline: false,
       targetLabel: label,
       count: 3,
@@ -602,13 +570,12 @@ describe('multi-tab copy', () => {
   })
 
   it('the badge tooltip carries the same counts', () => {
-    expect(
-      sendFeedbackLine({ ok: true, queued: false, offline: false, targetLabel: label, count: 3 }),
-    ).toBe('Sent 3 tabs to Pixel · Phone')
+    expect(sendFeedbackLine({ ok: true, offline: false, targetLabel: label, count: 3 })).toBe(
+      'Sent 3 tabs to Pixel · Phone',
+    )
     expect(
       sendFeedbackLine({
         ok: true,
-        queued: false,
         offline: false,
         targetLabel: label,
         count: 3,
@@ -629,7 +596,7 @@ describe('multi-tab copy', () => {
   })
 
   it('a count of one changes NOTHING — single sends read exactly as before', () => {
-    const single = sendBanner({ ok: true, queued: false, offline: false, targetLabel: label })
+    const single = sendBanner({ ok: true, offline: false, targetLabel: label })
     expect(single.headline).toBe('Sent to Pixel · Phone')
     expect(sendFailureLine({ kind: 'browser-offline' }, undefined, 1)).toBe(
       "You're offline. This tab sends itself as soon as you're back.",
@@ -638,10 +605,9 @@ describe('multi-tab copy', () => {
 
   it('uses no em dashes in any of the plural lines', () => {
     const lines = [
-      sendBanner({ ok: true, queued: true, offline: false, targetLabel: label, count: 3 }),
+      sendBanner({ ok: true, offline: false, targetLabel: label, count: 3 }),
       sendBanner({
         ok: true,
-        queued: false,
         offline: false,
         targetLabel: label,
         count: 3,

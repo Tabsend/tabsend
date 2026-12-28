@@ -37,6 +37,8 @@ struct PairSheetView: View {
                 Section {
                     Button {
                         UIPasteboard.general.string = pairing.link
+                        // Its own setup link, not one to offer for sending (P-32 item 5).
+                        AppModel.shared.ignoreOwnCopy()
                     } label: {
                         TileLabel(title: "Copy link", systemName: "doc.on.doc", tile: Palette.accentFill)
                     }

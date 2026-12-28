@@ -43,6 +43,22 @@
     "message": "uninstalled",
     "description": "Small status text on a device's row when Google or Apple reported that Tabsend was removed from that phone. Lowercase, short. Shown in red, next to the row's Remove."
   },
+  "devices.status.notUsed": {
+    "message": "Not used in 30 days",
+    "description": "Status on a device's row in the device list (settings and setup) when the device has not been used for more than 30 days. It is the only status a healthy-looking device can show. Short: the row is narrow."
+  },
+  "devices.replaced.line": {
+    "message": "Replaced by {new}? Not online since {date}.",
+    "description": "Small line under the name of an old entry in the device list (settings and setup), when a newer device with the same name joined after it and the old one has been offline for over a day, likely left behind by a reinstall. {new} is the newer device's browser or app name, such as “Dia 2”. {date} is a month and day, such as “October 30”. A question: it must not claim the two are the same. Followed by two small buttons, common.remove and devices.replaced.keep."
+  },
+  "devices.replaced.keep": {
+    "message": "Keep",
+    "description": "Small button beside devices.replaced.line: hides that line on this browser and changes nothing else. The old device stays in the group. Short."
+  },
+  "devices.replaced.keepAria": {
+    "message": "Keep {device}",
+    "description": "Spoken name (for screen readers) of the Keep button beside devices.replaced.line. {device} is the old device's whole name."
+  },
   "devices.unreachable.tooltip": {
     "message": "{count, plural, one {{device} isn't connected any more. Open Tabsend to fix it.} other {# devices aren't connected any more. Open Tabsend to fix them.}}",
     "description": "Tooltip of the toolbar icon while it shows a warning mark. {count} is how many devices; {device} is the first one's name."
@@ -85,19 +101,19 @@
   },
   "devices.kind.phone": {
     "message": "Phone",
-    "description": "Kind of device, shown before the status on a device row in the popup (“Phone · online”). Capitalized, one word if possible."
+    "description": "Kind of device, second line of a device row in the popup, alone or before a problem (“Phone · uninstalled”). Capitalized, one word if possible."
   },
   "devices.kind.computer": {
     "message": "Computer",
-    "description": "Kind of device, shown before the status on a device row in the popup (“Computer · online”): a computer that is not running the browser extension. Capitalized, one word if possible."
+    "description": "Kind of device, second line of a device row in the popup, alone or before a problem (“Computer”): a computer that is not running the browser extension. Capitalized, one word if possible."
   },
   "devices.kind.browser": {
     "message": "Browser",
-    "description": "Kind of device, shown before the status on a device row in the popup (“Browser · online”): a web browser with the Tabsend extension. Capitalized, one word if possible."
+    "description": "Kind of device, second line of a device row in the popup, alone or before a problem (“Browser”): a web browser with the Tabsend extension. Capitalized, one word if possible."
   },
   "devices.list.thisBrowser": {
-    "message": "This browser · {presence}",
-    "description": "Second line of the row for the browser the person is using, in the device list in settings and setup. {presence} is a phrase such as “online” or “last seen 5m ago”. The dot is a separator symbol."
+    "message": "This browser",
+    "description": "Second line of the row for the browser the person is using, in the device list in settings and setup. Short."
   },
   "devices.list.renameAria": {
     "message": "Rename {device}",

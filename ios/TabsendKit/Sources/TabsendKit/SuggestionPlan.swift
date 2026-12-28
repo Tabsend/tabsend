@@ -36,7 +36,7 @@ public struct SuggestionTarget: Equatable, Sendable {
 /// Stale endpoints are the one extra exclusion. They stay perfectly sendable in
 /// the chooser (presence is non-gating, ADR-0001), but a month-dark endpoint
 /// spending one of four slots costs a live device its place, and a suggestion has
-/// nowhere to put the "(inactive)" qualifier the chooser row shows.
+/// nowhere to put the "Not used in 30 days" status the chooser row shows.
 public enum SuggestionPlan {
     /// Our own cap. Apple documents no number and exposes no API to ask for one,
     /// and the row mixes every app's conversations, so a long tail of ours is

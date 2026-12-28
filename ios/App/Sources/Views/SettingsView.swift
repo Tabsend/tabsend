@@ -73,6 +73,13 @@ struct SettingsView: View {
                         TileLabel(title: "Rename this device", systemName: "pencil", tile: Palette.tileGrey)
                     }
                     .panelRow()
+                    // The "Send from this phone" screen again, any time (P-32 item 2).
+                    Button {
+                        model.openSendGuide()
+                    } label: {
+                        TileLabel(title: "How to send from this phone", systemName: "square.and.arrow.up", tile: Palette.petrol)
+                    }
+                    .panelRow()
                 } footer: {
                     // What Rename, Unpair or a move reports, where they were tapped.
                     if let banner = model.banner {

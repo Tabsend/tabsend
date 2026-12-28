@@ -41,7 +41,6 @@ function ep(id: string, label: string, createdAt: string): Endpoint {
 
 const gone = (failure: SendResult['failure'], label = 'Pixel 8'): SendResult => ({
   ok: false,
-  queued: false,
   offline: false,
   targetLabel: label,
   ...(failure ? { failure } : {}),
@@ -73,12 +72,11 @@ describe('remembering a device the relay no longer has', () => {
     await u.noteSendOutcome('p1', gone({ kind: 'no-target' }))
     await u.noteSendOutcome('p1', {
       ok: true,
-      queued: false,
       offline: true,
       failure: { kind: 'browser-offline' },
     })
     expect(h.list).toHaveLength(1)
-    await u.noteSendOutcome('p1', { ok: true, queued: false, offline: false })
+    await u.noteSendOutcome('p1', { ok: true, offline: false })
     expect(h.list).toEqual([])
   })
 

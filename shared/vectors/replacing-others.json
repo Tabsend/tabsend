@@ -1,0 +1,929 @@
+{
+  "//": "Cases for the 'Replaced by Dia 2?' line on any device's device list (PLANS.md P-31 item 5). Run by shared/src/replacing.test.ts, Android ReplacingTest.kt and iOS ReplacingTests.swift. 'viewerId' is the device showing the list, 'removed' its removed list, 'kept' the old ids it answered Keep for, 'now' its clock, and 'expect' the [old id, newer id] pairs, sorted by old id.",
+  "cases": [
+    {
+      "name": "Dia replaced by Dia 2 on the same computer, seen from the phone",
+      "viewerId": "phone",
+      "removed": [],
+      "kept": [],
+      "now": "2026-11-12T12:00:00.000Z",
+      "list": [
+        {
+          "id": "phone",
+          "label": "Galaxy S24 Ultra",
+          "kind": "mobile",
+          "presence": "online",
+          "lastSeenAt": "2026-11-12T11:59:00.000Z",
+          "createdAt": "2026-07-01T10:00:00.000Z"
+        },
+        {
+          "id": "old",
+          "label": "Dia · Mac",
+          "kind": "extension",
+          "presence": "offline",
+          "lastSeenAt": "2026-11-05T08:00:00.000Z",
+          "createdAt": "2026-08-01T10:00:00.000Z"
+        },
+        {
+          "id": "new",
+          "label": "Dia 2 · Mac",
+          "kind": "extension",
+          "presence": "online",
+          "lastSeenAt": "2026-11-12T11:00:00.000Z",
+          "createdAt": "2026-11-06T09:00:00.000Z"
+        }
+      ],
+      "expect": [["old", "new"]]
+    },
+    {
+      "name": "seen from the newer copy itself",
+      "viewerId": "new",
+      "removed": [],
+      "kept": [],
+      "now": "2026-11-12T12:00:00.000Z",
+      "list": [
+        {
+          "id": "phone",
+          "label": "Galaxy S24 Ultra",
+          "kind": "mobile",
+          "presence": "online",
+          "lastSeenAt": "2026-11-12T11:59:00.000Z",
+          "createdAt": "2026-07-01T10:00:00.000Z"
+        },
+        {
+          "id": "old",
+          "label": "Dia · Mac",
+          "kind": "extension",
+          "presence": "offline",
+          "lastSeenAt": "2026-11-05T08:00:00.000Z",
+          "createdAt": "2026-08-01T10:00:00.000Z"
+        },
+        {
+          "id": "new",
+          "label": "Dia 2 · Mac",
+          "kind": "extension",
+          "presence": "online",
+          "lastSeenAt": "2026-11-12T11:00:00.000Z",
+          "createdAt": "2026-11-06T09:00:00.000Z"
+        }
+      ],
+      "expect": [["old", "new"]]
+    },
+    {
+      "name": "never on the old copy itself",
+      "viewerId": "old",
+      "removed": [],
+      "kept": [],
+      "now": "2026-11-12T12:00:00.000Z",
+      "list": [
+        {
+          "id": "phone",
+          "label": "Galaxy S24 Ultra",
+          "kind": "mobile",
+          "presence": "online",
+          "lastSeenAt": "2026-11-12T11:59:00.000Z",
+          "createdAt": "2026-07-01T10:00:00.000Z"
+        },
+        {
+          "id": "old",
+          "label": "Dia · Mac",
+          "kind": "extension",
+          "presence": "offline",
+          "lastSeenAt": "2026-11-05T08:00:00.000Z",
+          "createdAt": "2026-08-01T10:00:00.000Z"
+        },
+        {
+          "id": "new",
+          "label": "Dia 2 · Mac",
+          "kind": "extension",
+          "presence": "online",
+          "lastSeenAt": "2026-11-12T11:00:00.000Z",
+          "createdAt": "2026-11-06T09:00:00.000Z"
+        }
+      ],
+      "expect": []
+    },
+    {
+      "name": "the newer copy joined less than a day ago",
+      "viewerId": "phone",
+      "removed": [],
+      "kept": [],
+      "now": "2026-11-12T12:00:00.000Z",
+      "list": [
+        {
+          "id": "phone",
+          "label": "Galaxy S24 Ultra",
+          "kind": "mobile",
+          "presence": "online",
+          "lastSeenAt": "2026-11-12T11:59:00.000Z",
+          "createdAt": "2026-07-01T10:00:00.000Z"
+        },
+        {
+          "id": "old",
+          "label": "Dia · Mac",
+          "kind": "extension",
+          "presence": "offline",
+          "lastSeenAt": "2026-11-05T08:00:00.000Z",
+          "createdAt": "2026-08-01T10:00:00.000Z"
+        },
+        {
+          "id": "new",
+          "label": "Dia 2 · Mac",
+          "kind": "extension",
+          "presence": "online",
+          "lastSeenAt": "2026-11-12T11:00:00.000Z",
+          "createdAt": "2026-11-11T12:00:01.000Z"
+        }
+      ],
+      "expect": []
+    },
+    {
+      "name": "the newer copy joined exactly a day ago",
+      "viewerId": "phone",
+      "removed": [],
+      "kept": [],
+      "now": "2026-11-12T12:00:00.000Z",
+      "list": [
+        {
+          "id": "phone",
+          "label": "Galaxy S24 Ultra",
+          "kind": "mobile",
+          "presence": "online",
+          "lastSeenAt": "2026-11-12T11:59:00.000Z",
+          "createdAt": "2026-07-01T10:00:00.000Z"
+        },
+        {
+          "id": "old",
+          "label": "Dia · Mac",
+          "kind": "extension",
+          "presence": "offline",
+          "lastSeenAt": "2026-11-05T08:00:00.000Z",
+          "createdAt": "2026-08-01T10:00:00.000Z"
+        },
+        {
+          "id": "new",
+          "label": "Dia 2 · Mac",
+          "kind": "extension",
+          "presence": "online",
+          "lastSeenAt": "2026-11-12T11:00:00.000Z",
+          "createdAt": "2026-11-11T12:00:00.000Z"
+        }
+      ],
+      "expect": []
+    },
+    {
+      "name": "the old copy was seen less than a day ago",
+      "viewerId": "phone",
+      "removed": [],
+      "kept": [],
+      "now": "2026-11-12T12:00:00.000Z",
+      "list": [
+        {
+          "id": "phone",
+          "label": "Galaxy S24 Ultra",
+          "kind": "mobile",
+          "presence": "online",
+          "lastSeenAt": "2026-11-12T11:59:00.000Z",
+          "createdAt": "2026-07-01T10:00:00.000Z"
+        },
+        {
+          "id": "old",
+          "label": "Dia · Mac",
+          "kind": "extension",
+          "presence": "offline",
+          "lastSeenAt": "2026-11-11T12:00:01.000Z",
+          "createdAt": "2026-08-01T10:00:00.000Z"
+        },
+        {
+          "id": "new",
+          "label": "Dia 2 · Mac",
+          "kind": "extension",
+          "presence": "online",
+          "lastSeenAt": "2026-11-12T11:00:00.000Z",
+          "createdAt": "2026-11-06T09:00:00.000Z"
+        }
+      ],
+      "expect": []
+    },
+    {
+      "name": "the old copy was seen exactly a day ago",
+      "viewerId": "phone",
+      "removed": [],
+      "kept": [],
+      "now": "2026-11-12T12:00:00.000Z",
+      "list": [
+        {
+          "id": "phone",
+          "label": "Galaxy S24 Ultra",
+          "kind": "mobile",
+          "presence": "online",
+          "lastSeenAt": "2026-11-12T11:59:00.000Z",
+          "createdAt": "2026-07-01T10:00:00.000Z"
+        },
+        {
+          "id": "old",
+          "label": "Dia · Mac",
+          "kind": "extension",
+          "presence": "offline",
+          "lastSeenAt": "2026-11-11T12:00:00.000Z",
+          "createdAt": "2026-08-01T10:00:00.000Z"
+        },
+        {
+          "id": "new",
+          "label": "Dia 2 · Mac",
+          "kind": "extension",
+          "presence": "online",
+          "lastSeenAt": "2026-11-12T11:00:00.000Z",
+          "createdAt": "2026-11-06T09:00:00.000Z"
+        }
+      ],
+      "expect": []
+    },
+    {
+      "name": "the old copy is online",
+      "viewerId": "phone",
+      "removed": [],
+      "kept": [],
+      "now": "2026-11-12T12:00:00.000Z",
+      "list": [
+        {
+          "id": "phone",
+          "label": "Galaxy S24 Ultra",
+          "kind": "mobile",
+          "presence": "online",
+          "lastSeenAt": "2026-11-12T11:59:00.000Z",
+          "createdAt": "2026-07-01T10:00:00.000Z"
+        },
+        {
+          "id": "old",
+          "label": "Dia · Mac",
+          "kind": "extension",
+          "presence": "online",
+          "lastSeenAt": "2026-11-05T08:00:00.000Z",
+          "createdAt": "2026-08-01T10:00:00.000Z"
+        },
+        {
+          "id": "new",
+          "label": "Dia 2 · Mac",
+          "kind": "extension",
+          "presence": "online",
+          "lastSeenAt": "2026-11-12T11:00:00.000Z",
+          "createdAt": "2026-11-06T09:00:00.000Z"
+        }
+      ],
+      "expect": []
+    },
+    {
+      "name": "the old copy was answered Keep on this device",
+      "viewerId": "phone",
+      "removed": [],
+      "kept": ["old"],
+      "now": "2026-11-12T12:00:00.000Z",
+      "list": [
+        {
+          "id": "phone",
+          "label": "Galaxy S24 Ultra",
+          "kind": "mobile",
+          "presence": "online",
+          "lastSeenAt": "2026-11-12T11:59:00.000Z",
+          "createdAt": "2026-07-01T10:00:00.000Z"
+        },
+        {
+          "id": "old",
+          "label": "Dia · Mac",
+          "kind": "extension",
+          "presence": "offline",
+          "lastSeenAt": "2026-11-05T08:00:00.000Z",
+          "createdAt": "2026-08-01T10:00:00.000Z"
+        },
+        {
+          "id": "new",
+          "label": "Dia 2 · Mac",
+          "kind": "extension",
+          "presence": "online",
+          "lastSeenAt": "2026-11-12T11:00:00.000Z",
+          "createdAt": "2026-11-06T09:00:00.000Z"
+        }
+      ],
+      "expect": []
+    },
+    {
+      "name": "the old copy is on the removed list",
+      "viewerId": "phone",
+      "removed": ["old"],
+      "kept": [],
+      "now": "2026-11-12T12:00:00.000Z",
+      "list": [
+        {
+          "id": "phone",
+          "label": "Galaxy S24 Ultra",
+          "kind": "mobile",
+          "presence": "online",
+          "lastSeenAt": "2026-11-12T11:59:00.000Z",
+          "createdAt": "2026-07-01T10:00:00.000Z"
+        },
+        {
+          "id": "old",
+          "label": "Dia · Mac",
+          "kind": "extension",
+          "presence": "offline",
+          "lastSeenAt": "2026-11-05T08:00:00.000Z",
+          "createdAt": "2026-08-01T10:00:00.000Z"
+        },
+        {
+          "id": "new",
+          "label": "Dia 2 · Mac",
+          "kind": "extension",
+          "presence": "online",
+          "lastSeenAt": "2026-11-12T11:00:00.000Z",
+          "createdAt": "2026-11-06T09:00:00.000Z"
+        }
+      ],
+      "expect": []
+    },
+    {
+      "name": "the newer copy is on the removed list",
+      "viewerId": "phone",
+      "removed": ["new"],
+      "kept": [],
+      "now": "2026-11-12T12:00:00.000Z",
+      "list": [
+        {
+          "id": "phone",
+          "label": "Galaxy S24 Ultra",
+          "kind": "mobile",
+          "presence": "online",
+          "lastSeenAt": "2026-11-12T11:59:00.000Z",
+          "createdAt": "2026-07-01T10:00:00.000Z"
+        },
+        {
+          "id": "old",
+          "label": "Dia · Mac",
+          "kind": "extension",
+          "presence": "offline",
+          "lastSeenAt": "2026-11-05T08:00:00.000Z",
+          "createdAt": "2026-08-01T10:00:00.000Z"
+        },
+        {
+          "id": "new",
+          "label": "Dia 2 · Mac",
+          "kind": "extension",
+          "presence": "online",
+          "lastSeenAt": "2026-11-12T11:00:00.000Z",
+          "createdAt": "2026-11-06T09:00:00.000Z"
+        }
+      ],
+      "expect": []
+    },
+    {
+      "name": "Pixel 8 and Pixel 9 are never paired",
+      "viewerId": "desk",
+      "removed": [],
+      "kept": [],
+      "now": "2026-11-12T12:00:00.000Z",
+      "list": [
+        {
+          "id": "desk",
+          "label": "Dia · Mac",
+          "kind": "extension",
+          "presence": "online",
+          "lastSeenAt": "2026-11-12T11:00:00.000Z",
+          "createdAt": "2026-07-01T10:00:00.000Z"
+        },
+        {
+          "id": "old",
+          "label": "Pixel 8",
+          "kind": "mobile",
+          "presence": "offline",
+          "lastSeenAt": "2026-11-05T08:00:00.000Z",
+          "createdAt": "2026-08-01T10:00:00.000Z"
+        },
+        {
+          "id": "new",
+          "label": "Pixel 9",
+          "kind": "mobile",
+          "presence": "online",
+          "lastSeenAt": "2026-11-12T11:00:00.000Z",
+          "createdAt": "2026-11-06T09:00:00.000Z"
+        }
+      ],
+      "expect": []
+    },
+    {
+      "name": "a phone and a browser are never paired",
+      "viewerId": "phone",
+      "removed": [],
+      "kept": [],
+      "now": "2026-11-12T12:00:00.000Z",
+      "list": [
+        {
+          "id": "phone",
+          "label": "Galaxy S24 Ultra",
+          "kind": "mobile",
+          "presence": "online",
+          "lastSeenAt": "2026-11-12T11:59:00.000Z",
+          "createdAt": "2026-07-01T10:00:00.000Z"
+        },
+        {
+          "id": "old",
+          "label": "Dia · Mac",
+          "kind": "mobile",
+          "presence": "offline",
+          "lastSeenAt": "2026-11-05T08:00:00.000Z",
+          "createdAt": "2026-08-01T10:00:00.000Z"
+        },
+        {
+          "id": "new",
+          "label": "Dia 2 · Mac",
+          "kind": "extension",
+          "presence": "online",
+          "lastSeenAt": "2026-11-12T11:00:00.000Z",
+          "createdAt": "2026-11-06T09:00:00.000Z"
+        }
+      ],
+      "expect": []
+    },
+    {
+      "name": "another computer",
+      "viewerId": "phone",
+      "removed": [],
+      "kept": [],
+      "now": "2026-11-12T12:00:00.000Z",
+      "list": [
+        {
+          "id": "phone",
+          "label": "Galaxy S24 Ultra",
+          "kind": "mobile",
+          "presence": "online",
+          "lastSeenAt": "2026-11-12T11:59:00.000Z",
+          "createdAt": "2026-07-01T10:00:00.000Z"
+        },
+        {
+          "id": "old",
+          "label": "Dia · Mac",
+          "kind": "extension",
+          "presence": "offline",
+          "lastSeenAt": "2026-11-05T08:00:00.000Z",
+          "createdAt": "2026-08-01T10:00:00.000Z"
+        },
+        {
+          "id": "new",
+          "label": "Dia 2 · Work PC",
+          "kind": "extension",
+          "presence": "online",
+          "lastSeenAt": "2026-11-12T11:00:00.000Z",
+          "createdAt": "2026-11-06T09:00:00.000Z"
+        }
+      ],
+      "expect": []
+    },
+    {
+      "name": "the newer copy was not seen after the old one",
+      "viewerId": "phone",
+      "removed": [],
+      "kept": [],
+      "now": "2026-11-12T12:00:00.000Z",
+      "list": [
+        {
+          "id": "phone",
+          "label": "Galaxy S24 Ultra",
+          "kind": "mobile",
+          "presence": "online",
+          "lastSeenAt": "2026-11-12T11:59:00.000Z",
+          "createdAt": "2026-07-01T10:00:00.000Z"
+        },
+        {
+          "id": "old",
+          "label": "Dia · Mac",
+          "kind": "extension",
+          "presence": "offline",
+          "lastSeenAt": "2026-11-05T08:00:00.000Z",
+          "createdAt": "2026-08-01T10:00:00.000Z"
+        },
+        {
+          "id": "new",
+          "label": "Dia 2 · Mac",
+          "kind": "extension",
+          "presence": "offline",
+          "lastSeenAt": "2026-11-05T08:00:00.000Z",
+          "createdAt": "2026-11-06T09:00:00.000Z"
+        }
+      ],
+      "expect": []
+    },
+    {
+      "name": "the \"newer\" copy joined first",
+      "viewerId": "phone",
+      "removed": [],
+      "kept": [],
+      "now": "2026-11-12T12:00:00.000Z",
+      "list": [
+        {
+          "id": "phone",
+          "label": "Galaxy S24 Ultra",
+          "kind": "mobile",
+          "presence": "online",
+          "lastSeenAt": "2026-11-12T11:59:00.000Z",
+          "createdAt": "2026-07-01T10:00:00.000Z"
+        },
+        {
+          "id": "old",
+          "label": "Dia · Mac",
+          "kind": "extension",
+          "presence": "offline",
+          "lastSeenAt": "2026-11-05T08:00:00.000Z",
+          "createdAt": "2026-11-07T10:00:00.000Z"
+        },
+        {
+          "id": "new",
+          "label": "Dia 2 · Mac",
+          "kind": "extension",
+          "presence": "online",
+          "lastSeenAt": "2026-11-12T11:00:00.000Z",
+          "createdAt": "2026-11-06T09:00:00.000Z"
+        }
+      ],
+      "expect": []
+    },
+    {
+      "name": "an old name that has a counter (Dia 2) is not offered for Dia 3",
+      "viewerId": "phone",
+      "removed": [],
+      "kept": [],
+      "now": "2026-11-12T12:00:00.000Z",
+      "list": [
+        {
+          "id": "phone",
+          "label": "Galaxy S24 Ultra",
+          "kind": "mobile",
+          "presence": "online",
+          "lastSeenAt": "2026-11-12T11:59:00.000Z",
+          "createdAt": "2026-07-01T10:00:00.000Z"
+        },
+        {
+          "id": "old",
+          "label": "Dia 2 · Mac",
+          "kind": "extension",
+          "presence": "offline",
+          "lastSeenAt": "2026-11-05T08:00:00.000Z",
+          "createdAt": "2026-08-01T10:00:00.000Z"
+        },
+        {
+          "id": "new",
+          "label": "Dia 3 · Mac",
+          "kind": "extension",
+          "presence": "online",
+          "lastSeenAt": "2026-11-12T11:00:00.000Z",
+          "createdAt": "2026-11-06T09:00:00.000Z"
+        }
+      ],
+      "expect": []
+    },
+    {
+      "name": "same name without a counter",
+      "viewerId": "phone",
+      "removed": [],
+      "kept": [],
+      "now": "2026-11-12T12:00:00.000Z",
+      "list": [
+        {
+          "id": "phone",
+          "label": "Galaxy S24 Ultra",
+          "kind": "mobile",
+          "presence": "online",
+          "lastSeenAt": "2026-11-12T11:59:00.000Z",
+          "createdAt": "2026-07-01T10:00:00.000Z"
+        },
+        {
+          "id": "old",
+          "label": "Dia · Mac",
+          "kind": "extension",
+          "presence": "offline",
+          "lastSeenAt": "2026-11-05T08:00:00.000Z",
+          "createdAt": "2026-08-01T10:00:00.000Z"
+        },
+        {
+          "id": "new",
+          "label": "Dia · Mac",
+          "kind": "extension",
+          "presence": "online",
+          "lastSeenAt": "2026-11-12T11:00:00.000Z",
+          "createdAt": "2026-11-06T09:00:00.000Z"
+        }
+      ],
+      "expect": [["old", "new"]]
+    },
+    {
+      "name": "case and spaces do not hide the clash",
+      "viewerId": "phone",
+      "removed": [],
+      "kept": [],
+      "now": "2026-11-12T12:00:00.000Z",
+      "list": [
+        {
+          "id": "phone",
+          "label": "Galaxy S24 Ultra",
+          "kind": "mobile",
+          "presence": "online",
+          "lastSeenAt": "2026-11-12T11:59:00.000Z",
+          "createdAt": "2026-07-01T10:00:00.000Z"
+        },
+        {
+          "id": "old",
+          "label": "Dia · Mac",
+          "kind": "extension",
+          "presence": "offline",
+          "lastSeenAt": "2026-11-05T08:00:00.000Z",
+          "createdAt": "2026-08-01T10:00:00.000Z"
+        },
+        {
+          "id": "new",
+          "label": "dia   2 · Mac",
+          "kind": "extension",
+          "presence": "online",
+          "lastSeenAt": "2026-11-12T11:00:00.000Z",
+          "createdAt": "2026-11-06T09:00:00.000Z"
+        }
+      ],
+      "expect": [["old", "new"]]
+    },
+    {
+      "name": "two newer copies: the one seen last",
+      "viewerId": "phone",
+      "removed": [],
+      "kept": [],
+      "now": "2026-11-12T12:00:00.000Z",
+      "list": [
+        {
+          "id": "phone",
+          "label": "Galaxy S24 Ultra",
+          "kind": "mobile",
+          "presence": "online",
+          "lastSeenAt": "2026-11-12T11:59:00.000Z",
+          "createdAt": "2026-07-01T10:00:00.000Z"
+        },
+        {
+          "id": "old",
+          "label": "Dia · Mac",
+          "kind": "extension",
+          "presence": "offline",
+          "lastSeenAt": "2026-11-05T08:00:00.000Z",
+          "createdAt": "2026-08-01T10:00:00.000Z"
+        },
+        {
+          "id": "n2",
+          "label": "Dia 2 · Mac",
+          "kind": "extension",
+          "presence": "online",
+          "lastSeenAt": "2026-11-10T11:00:00.000Z",
+          "createdAt": "2026-11-06T09:00:00.000Z"
+        },
+        {
+          "id": "n3",
+          "label": "Dia 3 · Mac",
+          "kind": "extension",
+          "presence": "online",
+          "lastSeenAt": "2026-11-12T11:30:00.000Z",
+          "createdAt": "2026-11-06T09:00:00.000Z"
+        }
+      ],
+      "expect": [["old", "n3"]]
+    },
+    {
+      "name": "two newer copies seen at once: the one that joined later",
+      "viewerId": "phone",
+      "removed": [],
+      "kept": [],
+      "now": "2026-11-12T12:00:00.000Z",
+      "list": [
+        {
+          "id": "phone",
+          "label": "Galaxy S24 Ultra",
+          "kind": "mobile",
+          "presence": "online",
+          "lastSeenAt": "2026-11-12T11:59:00.000Z",
+          "createdAt": "2026-07-01T10:00:00.000Z"
+        },
+        {
+          "id": "old",
+          "label": "Dia · Mac",
+          "kind": "extension",
+          "presence": "offline",
+          "lastSeenAt": "2026-11-05T08:00:00.000Z",
+          "createdAt": "2026-08-01T10:00:00.000Z"
+        },
+        {
+          "id": "n2",
+          "label": "Dia 2 · Mac",
+          "kind": "extension",
+          "presence": "online",
+          "lastSeenAt": "2026-11-12T11:00:00.000Z",
+          "createdAt": "2026-11-07T09:00:00.000Z"
+        },
+        {
+          "id": "n3",
+          "label": "Dia 3 · Mac",
+          "kind": "extension",
+          "presence": "online",
+          "lastSeenAt": "2026-11-12T11:00:00.000Z",
+          "createdAt": "2026-11-06T09:00:00.000Z"
+        }
+      ],
+      "expect": [["old", "n2"]]
+    },
+    {
+      "name": "two newer copies alike in time: the larger id",
+      "viewerId": "phone",
+      "removed": [],
+      "kept": [],
+      "now": "2026-11-12T12:00:00.000Z",
+      "list": [
+        {
+          "id": "phone",
+          "label": "Galaxy S24 Ultra",
+          "kind": "mobile",
+          "presence": "online",
+          "lastSeenAt": "2026-11-12T11:59:00.000Z",
+          "createdAt": "2026-07-01T10:00:00.000Z"
+        },
+        {
+          "id": "old",
+          "label": "Dia · Mac",
+          "kind": "extension",
+          "presence": "offline",
+          "lastSeenAt": "2026-11-05T08:00:00.000Z",
+          "createdAt": "2026-08-01T10:00:00.000Z"
+        },
+        {
+          "id": "n2",
+          "label": "Dia 2 · Mac",
+          "kind": "extension",
+          "presence": "online",
+          "lastSeenAt": "2026-11-12T11:00:00.000Z",
+          "createdAt": "2026-11-06T09:00:00.000Z"
+        },
+        {
+          "id": "n3",
+          "label": "Dia 3 · Mac",
+          "kind": "extension",
+          "presence": "online",
+          "lastSeenAt": "2026-11-12T11:00:00.000Z",
+          "createdAt": "2026-11-06T09:00:00.000Z"
+        }
+      ],
+      "expect": [["old", "n3"]]
+    },
+    {
+      "name": "two pairs come sorted by the old id",
+      "viewerId": "phone",
+      "removed": [],
+      "kept": [],
+      "now": "2026-11-12T12:00:00.000Z",
+      "list": [
+        {
+          "id": "phone",
+          "label": "Galaxy S24 Ultra",
+          "kind": "mobile",
+          "presence": "online",
+          "lastSeenAt": "2026-11-12T11:59:00.000Z",
+          "createdAt": "2026-07-01T10:00:00.000Z"
+        },
+        {
+          "id": "z-old",
+          "label": "Dia · Mac",
+          "kind": "extension",
+          "presence": "offline",
+          "lastSeenAt": "2026-11-05T08:00:00.000Z",
+          "createdAt": "2026-08-01T10:00:00.000Z"
+        },
+        {
+          "id": "z-new",
+          "label": "Dia 2 · Mac",
+          "kind": "extension",
+          "presence": "online",
+          "lastSeenAt": "2026-11-12T11:00:00.000Z",
+          "createdAt": "2026-11-06T09:00:00.000Z"
+        },
+        {
+          "id": "a-old",
+          "label": "Chrome · PC",
+          "kind": "extension",
+          "presence": "offline",
+          "lastSeenAt": "2026-11-05T08:00:00.000Z",
+          "createdAt": "2026-08-01T10:00:00.000Z"
+        },
+        {
+          "id": "a-new",
+          "label": "Chrome 2 · PC",
+          "kind": "extension",
+          "presence": "online",
+          "lastSeenAt": "2026-11-12T11:00:00.000Z",
+          "createdAt": "2026-11-06T09:00:00.000Z"
+        }
+      ],
+      "expect": [["a-old", "a-new"], ["z-old", "z-new"]]
+    },
+    {
+      "name": "a sloppy time on the newer copy matches nothing",
+      "viewerId": "phone",
+      "removed": [],
+      "kept": [],
+      "now": "2026-11-12T12:00:00.000Z",
+      "list": [
+        {
+          "id": "phone",
+          "label": "Galaxy S24 Ultra",
+          "kind": "mobile",
+          "presence": "online",
+          "lastSeenAt": "2026-11-12T11:59:00.000Z",
+          "createdAt": "2026-07-01T10:00:00.000Z"
+        },
+        {
+          "id": "old",
+          "label": "Dia · Mac",
+          "kind": "extension",
+          "presence": "offline",
+          "lastSeenAt": "2026-11-05T08:00:00.000Z",
+          "createdAt": "2026-08-01T10:00:00.000Z"
+        },
+        {
+          "id": "new",
+          "label": "Dia 2 · Mac",
+          "kind": "extension",
+          "presence": "online",
+          "lastSeenAt": "2026-11-12T11:00:00Z",
+          "createdAt": "2026-11-06T09:00:00.000Z"
+        }
+      ],
+      "expect": []
+    },
+    {
+      "name": "a sloppy time on the old copy matches nothing",
+      "viewerId": "phone",
+      "removed": [],
+      "kept": [],
+      "now": "2026-11-12T12:00:00.000Z",
+      "list": [
+        {
+          "id": "phone",
+          "label": "Galaxy S24 Ultra",
+          "kind": "mobile",
+          "presence": "online",
+          "lastSeenAt": "2026-11-12T11:59:00.000Z",
+          "createdAt": "2026-07-01T10:00:00.000Z"
+        },
+        {
+          "id": "old",
+          "label": "Dia · Mac",
+          "kind": "extension",
+          "presence": "offline",
+          "lastSeenAt": "2026-11-05T08:00:00.000Z",
+          "createdAt": "2026-08-01"
+        },
+        {
+          "id": "new",
+          "label": "Dia 2 · Mac",
+          "kind": "extension",
+          "presence": "online",
+          "lastSeenAt": "2026-11-12T11:00:00.000Z",
+          "createdAt": "2026-11-06T09:00:00.000Z"
+        }
+      ],
+      "expect": []
+    },
+    {
+      "name": "an empty old name matches nothing",
+      "viewerId": "phone",
+      "removed": [],
+      "kept": [],
+      "now": "2026-11-12T12:00:00.000Z",
+      "list": [
+        {
+          "id": "phone",
+          "label": "Galaxy S24 Ultra",
+          "kind": "mobile",
+          "presence": "online",
+          "lastSeenAt": "2026-11-12T11:59:00.000Z",
+          "createdAt": "2026-07-01T10:00:00.000Z"
+        },
+        {
+          "id": "old",
+          "label": "",
+          "kind": "extension",
+          "presence": "offline",
+          "lastSeenAt": "2026-11-05T08:00:00.000Z",
+          "createdAt": "2026-08-01T10:00:00.000Z"
+        },
+        {
+          "id": "new",
+          "label": " 2",
+          "kind": "extension",
+          "presence": "online",
+          "lastSeenAt": "2026-11-12T11:00:00.000Z",
+          "createdAt": "2026-11-06T09:00:00.000Z"
+        }
+      ],
+      "expect": []
+    }
+  ]
+}

@@ -37,12 +37,13 @@ const PAIRS: [console: string, extension: string][] = [
   ['history.title', 'common.history'],
   ['app.tab.history', 'common.history'],
   // Devices
+  ['devices.replaced.line', 'devices.replaced.line'],
+  ['devices.replaced.keep', 'devices.replaced.keep'],
   ['devices.add', 'common.addDevice'],
   ['pairing.title', 'common.addDevice'],
   ['devices.kind.browser', 'devices.kind.browser'],
   ['devices.kind.phone', 'devices.kind.phone'],
-  ['devices.tag.inactive', 'presence.inactive'],
-  ['devices.lastSeen.ago', 'presence.lastSeen'],
+  ['devices.tag.notUsed', 'devices.status.notUsed'],
   // Pairing
   ['onboarding.setupLink.label', 'pairing.box.linkLabel'],
   ['pairing.qr.label', 'pairing.box.qrLabel'],

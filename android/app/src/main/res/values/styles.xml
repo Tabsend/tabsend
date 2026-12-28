@@ -186,6 +186,16 @@
         <item name="elevation">0dp</item>
     </style>
 
+    <!-- The same three tabs as a side rail, on a window 600dp or wider (P-34). The ground
+         behind it, labels always shown, items from the top. MainActivity keeps the rail out of
+         the bars' insets: the paired screen around it already pads for them. -->
+    <style name="Widget.Tabsend.SideNav" parent="Widget.Material3.NavigationRailView">
+        <item name="android:background">@color/ts_phone_ground</item>
+        <item name="elevation">0dp</item>
+        <item name="labelVisibilityMode">labeled</item>
+        <item name="android:paddingTop">12dp</item>
+    </style>
+
     <!-- The standard Material switch, on = petrol (see ThemeOverlay.Tabsend.Petrol). -->
     <style name="Widget.Tabsend.Switch" parent="Widget.Material3.CompoundButton.MaterialSwitch">
         <item name="materialThemeOverlay">@style/ThemeOverlay.Tabsend.Petrol</item>

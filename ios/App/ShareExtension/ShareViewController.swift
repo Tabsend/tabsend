@@ -6,7 +6,7 @@ import TabsendKit
 
 /// Share-sheet target ("Send tab to"), mirroring android/.../send/ShareActivity.kt:
 /// extract the URL, list targets (cached list when offline), chooser sorted
-/// primary -> MRU -> label, presence decorates but never gates, feedback uses
+/// primary -> MRU -> label, rows show only problems (never presence), feedback uses
 /// the shared copy in a send banner (docs/APP_UI.md "Send toast"), then dismiss.
 ///
 /// The sheet may also name a device up front, when the share came from one of the
@@ -202,11 +202,12 @@ private struct ShareRootView: View {
                             name: row.endpoint.label,
                             symbol: row.endpoint.themeSymbol,
                             kind: row.endpoint.kindWord,
-                            // Only a list we just fetched can vouch for presence.
-                            presence: row.presenceKnown ? (row.online ? .online : .offline) : .unknown,
                             isMain: row.isPrimary,
-                            isStale: row.stale,
-                            isUninstalled: row.endpoint.uninstalledAt != nil
+                            // Only a problem is shown; a healthy device says nothing about
+                            // presence. The share sheet never shows the paused line.
+                            problem: row.endpoint.uninstalledAt != nil
+                                ? .uninstalled
+                                : (row.stale ? .notUsedIn30Days : nil)
                         )
                     }
                     // Plain, and one per row: inside a List row, buttons with the
@@ -304,11 +305,7 @@ private struct ShareRootView: View {
         rows = Chooser.build(
             endpoints: endpoints,
             selfEndpointId: reg.endpointId,
-            prefs: store.sourcePrefs,
-            // Only a list we just fetched can vouch for presence. Falling back to
-            // the cache means the relay didn't answer, and its last verdict may be
-            // hours old — the rows say "Status unknown" rather than repeating it.
-            presenceKnown: fresh != nil
+            prefs: store.sourcePrefs
         )
         plan = ShareSuggestions.sync(endpoints: endpoints, store: store)
         loaded = true
@@ -343,6 +340,10 @@ private struct ShareRootView: View {
         guard !sending, toast == nil else { return }
         guard var payload, let reg = store.registration else { return }
         sending = true
+        // This phone has sent (PLANS.md P-32): the one "Send links from this phone" reminder
+        // must never ring after this. Taken down first, before any wait on the network, so a
+        // sheet closed mid-send has done it already. `Sender.send` sets the flag the app reads.
+        SendGuide.cancelReminder()
         let label = row.endpoint.label
         show(.sending(label: label, title: Self.tabName(payload)))
         payload.image = await pictureLookup?.value

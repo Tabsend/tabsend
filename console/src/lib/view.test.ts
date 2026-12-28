@@ -16,6 +16,7 @@ import {
   introCopy,
   monthDayLine,
   projectLinks,
+  replacedLine,
   resolveEntryLabel,
   toDeviceRows,
 } from './view'
@@ -27,27 +28,65 @@ const session = {
   label: 'Web console',
 } as ConsoleSession
 
+describe('"Replaced by Dia 2?" row line (P-31 item 5)', () => {
+  const old = makeEndpoint({
+    id: 'old' as EndpointId,
+    label: 'Dia · Mac',
+    lastSeenAt: '2026-07-10T12:00:00.000Z' as IsoTimestamp,
+  })
+  const newer = makeEndpoint({ id: 'new' as EndpointId, label: 'Dia 2 · Mac' })
+
+  it('names the newer one by its app name and when the old one was last online', () => {
+    const [row] = toDeviceRows([old], session, NOW, new Map([['old', newer]]))
+    expect(row!.replacedBy?.id).toBe('new')
+    expect(replacedLine(row!)).toBe('Replaced by Dia 2? Not online since July 10.')
+  })
+
+  it('shows nothing without a newer one, and never on this console', () => {
+    const [plain] = toDeviceRows([old], session, NOW)
+    expect(replacedLine(plain!)).toBe('')
+    const self = { ...old, id: 'console-1' as EndpointId }
+    const [mine] = toDeviceRows([self], session, NOW, new Map([['console-1', newer]]))
+    expect(mine!.replacedBy).toBeUndefined()
+    expect(replacedLine(mine!)).toBe('')
+  })
+})
+
 describe('toDeviceRows', () => {
-  it('flags self, console, and stale rows and labels presence', () => {
+  it('flags self, console, and stale rows, and carries no presence (owner ruling 2026-11-12)', () => {
     const endpoints = [
       makeEndpoint({ id: 'console-1' as EndpointId, kind: 'console', presence: 'online' }),
-      makeEndpoint({ id: 'ext-1' as EndpointId, kind: 'extension', presence: 'online' }),
+      makeEndpoint({ id: 'ext-1' as EndpointId, kind: 'extension', presence: 'offline' }),
       makeEndpoint({
         id: 'old-1' as EndpointId,
         kind: 'extension',
         presence: 'offline',
-        lastSeenAt: new Date(
-          NOW - STALE_ENDPOINT_THRESHOLD_MS - 1000,
-        ).toISOString() as IsoTimestamp,
+        lastSeenAt: new Date(NOW - 31 * 24 * 60 * 60 * 1000).toISOString() as IsoTimestamp,
       }),
     ]
     const rows = toDeviceRows(endpoints, session, NOW)
 
-    expect(rows[0]!).toMatchObject({ isSelf: true, isConsole: true })
-    expect(rows[0]!.lastSeenLabel).toBe('online now')
+    expect(rows[0]!).toMatchObject({ isSelf: true, isConsole: true, stale: false })
     expect(rows[1]!).toMatchObject({ isSelf: false, isConsole: false, stale: false })
     expect(rows[2]!.stale).toBe(true)
-    expect(rows[2]!.lastSeenLabel).toContain('last seen')
+    for (const row of rows) {
+      expect(Object.keys(row).sort()).toEqual(['endpoint', 'isConsole', 'isSelf', 'stale'])
+    }
+  })
+
+  it('marks stale from the last-seen time alone, just past the 30-day horizon', () => {
+    const at = (ms: number) =>
+      makeEndpoint({
+        presence: 'offline',
+        lastSeenAt: new Date(NOW - ms).toISOString() as IsoTimestamp,
+      })
+    const [inside, outside] = toDeviceRows(
+      [at(STALE_ENDPOINT_THRESHOLD_MS - 1000), at(STALE_ENDPOINT_THRESHOLD_MS + 1000)],
+      null,
+      NOW,
+    )
+    expect(inside!.stale).toBe(false)
+    expect(outside!.stale).toBe(true)
   })
 })
 

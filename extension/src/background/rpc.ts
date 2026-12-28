@@ -41,6 +41,7 @@ import {
   setDeviceName,
   switchToRelay,
 } from './identity'
+import { keepDevice } from './kept'
 import { rebuildMenus } from './menus'
 import {
   confirmNewDeviceNotice,
@@ -159,6 +160,10 @@ export async function handleRpc(req: RpcRequest): Promise<RpcResponse> {
       }
       case 'dismissUnreachable': {
         await dismissUnreachable(req.endpointId)
+        return { ok: true }
+      }
+      case 'keepDevice': {
+        await keepDevice(req.endpointId)
         return { ok: true }
       }
       case 'stopGroupReset': {

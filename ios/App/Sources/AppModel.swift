@@ -84,11 +84,21 @@ final class AppModel: ObservableObject {
     /// An old offline copy of THIS phone found right after it paired (a reinstall), offered
     /// for replacing (docs/PLANS.md P-31 item 2). Set only by `join`, never stored, so it shows
     /// during this phone's own setup and never on a later launch or another device.
-    @Published var replacingOffer: Endpoint?
+    @Published var replacingOffer: Endpoint? {
+        // Answered (or nothing to offer): the setup has no question open any more, so the
+        // "Send from this phone" step may follow (P-32).
+        didSet {
+            if replacingOffer == nil && oldValue != nil { setupQuestionsDone() }
+        }
+    }
+    /// Old device ids answered "Keep" on the "Replaced by Dia 2?" line of the device list
+    /// (docs/PLANS.md P-31 item 5). Stored on this phone only; nothing is sent to the relay.
+    @Published private(set) var keptReplaced: [String] = []
 
     private init() {
         registration = store.registration
         endpoints = store.cachedEndpoints
+        keptReplaced = store.keptReplaced
         RelayHealthTracker.install(store: store)
         Reachability.shared.start()
         refreshSendState()
@@ -433,6 +443,7 @@ final class AppModel: ObservableObject {
             )
         }
         let result = await Sender.send(payload: again, to: target, store: store, api: api)
+        sentFromApp()
         refreshSendState()
         if result.ok && !result.queued { considerReviewAsk(sendJustSucceeded: true) }
         return result.banner.headline
@@ -464,6 +475,7 @@ final class AppModel: ObservableObject {
             .first(where: { $0.id == picked.id })
         else { return Feedback.sendFailed }
         let result = await Sender.send(payload: again, to: target, store: store, api: api)
+        sentFromApp()
         refreshSendState()
         return result.banner.headline
     }
@@ -473,6 +485,10 @@ final class AppModel: ObservableObject {
     /// called on every foreground and after every drain, because both can change
     /// while the app isn't looking (the share extension is a separate process).
     func refreshSendState() {
+        // Once this phone has sent (from anywhere, the share extension included), the one
+        // reminder must not be left waiting (P-32 item 6). The extension takes it down
+        // itself; this is the second hand, on every return and every background wake.
+        if store.firstSentAt != nil { SendGuide.cancelReminder() }
         heldTabs = store.outboundQueue.sorted { lhs, rhs in lhs.createdAt > rhs.createdAt }
         refreshHeldTargets()
         let now = Date()
@@ -590,6 +606,8 @@ final class AppModel: ObservableObject {
     /// Foreground entry point: drain, refresh devices, hold the stream open.
     func appBecameActive() {
         guard registration != nil else { return }
+        openedAt = Date()
+        syncSendGuide()
         // A background wake may have found a new device, or a pending reset, while
         // the app was away.
         refreshNewDevices()
@@ -601,10 +619,37 @@ final class AppModel: ObservableObject {
             await heartbeat()
             refreshSendState()
             refreshHistory()
+            syncSendGuide()
             considerReviewAsk()
         }
         BackgroundRefresh.schedule()
     }
+
+    // MARK: how to send from this phone (P-32)
+
+    /// The "Send from this phone" screen is up: by itself once after pairing, or from "Show
+    /// me how", Settings or the reminder. Its rules are `SendGuide`.
+    @Published var sendGuideShowing = false
+    /// A web link is on the clipboard. Looked at with pattern detection only, which reads
+    /// nothing and shows no pop-up; the link is read when Paste is tapped.
+    @Published var clipboardHasLink = false
+    /// The tip to put Tabsend first is on Home.
+    @Published var pinTipShowing = false
+    /// The link Paste read, while the device picker is open. Nothing else keeps it.
+    @Published var pastedLink: String?
+    /// True from a successful pairing until its own questions are answered (notifications,
+    /// "Is this phone replacing ...?"), so the step does not cover them.
+    var setupQuestionsOpen = false
+    /// A sheet is up on Home (the QR code, the account site, the share sheet). The step
+    /// waits for it, and follows when it closes.
+    var homeSheetOpen = false {
+        didSet { if oldValue && !homeSheetOpen { considerSendGuide() } }
+    }
+    /// When the app last came to the front, for the tip's "the next time the app opens".
+    var openedAt: Date?
+    /// The clipboard as it was when a link from it was sent, or when the app copied its own
+    /// setup link: not offered again. A change number only, never what was copied.
+    var ignoredClipboardChange: Int?
 
     // MARK: the in-app asks (P-22)
 
@@ -632,6 +677,7 @@ final class AppModel: ObservableObject {
             lastReviewAskAt: InAppAsks.reviewAskDates().max(),
             reviewAskedThisSession: reviewAskedThisSession,
             relayIsHosted: InAppAsks.isHostedRelay(registration?.relayUrl ?? ""),
+            pinTipShowing: pinTipShowing,
             now: Date()
         )
     }
@@ -667,6 +713,7 @@ final class AppModel: ObservableObject {
             shareBoxShownThisSession: shareBoxShownThisSession,
             reviewAskedThisSession: reviewAskedThisSession,
             errorShowing: errorShowing,
+            pinTipShowing: pinTipShowing,
             now: now
         ) else { return }
         reviewAskedThisSession = true
@@ -711,6 +758,10 @@ final class AppModel: ObservableObject {
                 store: store
             )
             registration = outcome.registration
+            // This pairing arms "Send from this phone" once; it waits for this setup's own
+            // questions (P-32).
+            SendGuide.armSetupStep()
+            setupQuestionsOpen = true
             // Paired: nothing is waiting for a sign-up link any more.
             AccountSetup.finishStarted()
             accountArrival = nil
@@ -728,7 +779,12 @@ final class AppModel: ObservableObject {
             refreshWakeState()
             appBecameActive()
             // After the notification question, so the two do not cover each other.
-            Task { await offerReplacing() }
+            Task {
+                await offerReplacing()
+                // Nothing to ask about: the step may follow now. When there is, answering
+                // it lets the step follow (`replacingOffer`).
+                if replacingOffer == nil { setupQuestionsDone() }
+            }
         } catch let Registrar.JoinError.protocolBlocked(message) {
             banner = message
         } catch let Registrar.JoinError.api(error) {
@@ -755,6 +811,7 @@ final class AppModel: ObservableObject {
         // replaces it anyway.
         await WakePath.revoke(store: store)
         store.clear()
+        keptReplaced = []
         // No group, so no device may keep a share-sheet slot. Mandatory rather
         // than tidy-up: a donation outlives the data behind it, so a device that
         // left would go on being offered by a sheet that can no longer send to it.
@@ -766,6 +823,13 @@ final class AppModel: ObservableObject {
         AccountSetup.clear()
         GroupService.clear()
         InAppAsks.clear()
+        // No group, so nothing to remind about; the reminder stays once ever all the same.
+        SendGuide.cancelReminder()
+        sendGuideShowing = false
+        pinTipShowing = false
+        clipboardHasLink = false
+        pastedLink = nil
+        setupQuestionsOpen = false
         servicePlan = nil
         accountArrival = nil
         registration = nil
@@ -821,6 +885,25 @@ final class AppModel: ObservableObject {
         // `removeDevice` has already put the reason in `banner` when it failed.
     }
 
+    // MARK: "Replaced by Dia 2?" on the device list (P-31 item 5)
+
+    /// Old entries in the device list that a newer one with their name seems to have
+    /// replaced. Nothing here answers or accepts the newer device
+    /// (SECURITY_REVIEW.md L1): the line's only action is the row's ordinary Remove.
+    func replacedPairs(selfId: String) -> [Replacing.ReplacedPair<Endpoint>] {
+        Replacing.findReplacedOthers(
+            viewerId: selfId, list: endpoints, removed: removedHere(),
+            kept: keptReplaced, nowMs: Self.nowMs()
+        )
+    }
+
+    /// "Keep": hide the line for this old entry on this phone. Nothing is sent.
+    func keepReplaced(id: String) {
+        guard !keptReplaced.contains(id) else { return }
+        keptReplaced.append(id)
+        store.keptReplaced = keptReplaced
+    }
+
     /// The devices this phone removed, from its new-device watch.
     private func removedHere() -> [String] {
         NewDevices.current(store: store)?.removed ?? []
@@ -840,6 +923,17 @@ final class AppModel: ObservableObject {
             let observed = NewDevices.observe(fetched, store: store)
             guard let fresh = observed.accepted else { return }
             endpoints = fresh
+            // A phone that joined first sees the step when its first other device arrives.
+            considerSendGuide()
+            // This phone renamed from another device: the list is where it learns the
+            // new name, for Settings and for the sender name on every send.
+            if var reg = registration,
+               let listed = fresh.first(where: { $0.id == reg.endpointId })?.label,
+               !listed.isEmpty, listed != reg.label {
+                reg.label = listed
+                store.registration = reg
+                registration = reg
+            }
             await Notifications.postNewDevices(observed.announcement)
             refreshNewDevices()
             // The one place the app learns the device list, so it is also the one

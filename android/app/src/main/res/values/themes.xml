@@ -17,9 +17,10 @@
       Archivo is applied only to screen titles and the wordmark, through their own
       text appearances (styles.xml).
 
-      Base holds everything both window kinds share; the status bar is set only on
-      the opaque screens, so the translucent share sheet never paints a bar over
-      whichever app the user is sharing from.
+      Base holds everything both window kinds share. No bar colour is set anywhere:
+      every activity draws edge to edge (enableEdgeToEdge, P-34), so the screen's own
+      ground shows behind the bars, and the see-through share sheet shows the app the
+      user is sharing from.
     -->
     <style name="Base.Theme.Tabsend" parent="Theme.Material3.DayNight.NoActionBar">
         <item name="colorPrimary">@color/ts_accent_fill</item>
@@ -67,10 +68,9 @@
     </style>
 
     <style name="Theme.Tabsend" parent="Base.Theme.Tabsend">
-        <!-- The phone ground. MainActivity repaints it to the pairing screen's own
-             ground while that screen is showing. -->
-        <item name="android:statusBarColor">@color/ts_phone_ground</item>
-        <!-- Dark status-bar icons on the pale ground. values-night turns this off. -->
+        <!-- Dark status-bar icons on the pale ground; values-night turns this off.
+             enableEdgeToEdge sets the same from the phone's dark mode once the screen
+             starts, so this only covers the moment before. -->
         <item name="android:windowLightStatusBar">true</item>
     </style>
 

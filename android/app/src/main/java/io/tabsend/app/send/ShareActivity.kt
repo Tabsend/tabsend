@@ -14,6 +14,7 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
+import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.pm.ShortcutManagerCompat
 import androidx.core.view.ViewCompat
@@ -79,6 +80,9 @@ class ShareActivity : AppCompatActivity() {
     private val finishRunnable = Runnable { finish() }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        // Edge to edge like the main screen, before super (P-34). The window is see-through,
+        // so the sharing app shows behind the bars.
+        enableEdgeToEdge()
         super.onCreate(savedInstanceState)
 
         // Recreated after a pick (rotation is handled in the manifest, but a theme
@@ -122,7 +126,6 @@ class ShareActivity : AppCompatActivity() {
             reg.endpointId,
             store.sourcePrefs,
             System.currentTimeMillis(),
-            store.cachedEndpointsAt,
         )
 
         // A Direct Share pick already named the device, so the chooser is not on
@@ -161,14 +164,11 @@ class ShareActivity : AppCompatActivity() {
 
             if (wanted == null && cachedRows.isNotEmpty()) return@launch // already showing the cached list
 
-            // A successful fetch restamped the cache, so this reads as fresh; a
-            // failed one leaves the old stamp and the rows come back unknown.
             val rows = Chooser.build(
                 endpoints,
                 reg.endpointId,
                 store.sourcePrefs,
                 System.currentTimeMillis(),
-                store.cachedEndpointsAt,
             )
             if (rows.isEmpty()) {
                 toast(Feedback.noDevices(texts()))
@@ -239,22 +239,23 @@ class ShareActivity : AppCompatActivity() {
             },
         )
         // Plain Material list rows, no dividers: the icon containers separate them.
+        val now = System.currentTimeMillis()
         rows.forEach { row ->
-            // Presence we can't currently check (the list is painted from cache,
-            // and the relay may not have answered in hours) says so in words. A
-            // green "Online" there would be the same lie the extension popup told.
-            val (status, color) = when {
-                !row.presenceKnown -> getString(R.string.device_status_unknown) to R.color.ts_phone_muted
-                row.online -> getString(R.string.device_status_online) to R.color.ts_success
-                row.stale -> getString(R.string.device_status_inactive) to R.color.ts_phone_muted
-                else -> getString(R.string.device_status_offline) to R.color.ts_phone_muted
-            }
+            // A status only for a problem (owner ruling 2026-11-12). Whether a device is
+            // online is not one: the relay holds the tab, and a closed device may still be
+            // woken for it.
+            val problem = Chooser.problemFor(row.endpoint, now)
             val view = DeviceRows.row(
                 this,
                 name = row.endpoint.label,
                 kind = row.endpoint.kind,
                 isMain = row.isPrimary,
-                detail = DeviceRows.detail(this, row.endpoint.kind, status, color),
+                detail = DeviceRows.detail(
+                    this,
+                    row.endpoint.kind,
+                    problem?.let { getString(it.text) },
+                    if (problem?.danger == true) R.color.ts_danger else R.color.ts_phone_muted,
+                ),
             )
             DeviceRows.makeTappable(view) { send(row, payload) }
             list.addView(view)

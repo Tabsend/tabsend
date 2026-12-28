@@ -30,7 +30,7 @@ class AccountFirstRunTest {
 
     private val token = "AbC-123_xyzAbC-123_xyzAbC-123_xyzAbC-123_xyz"
     private val setup = "https://app.tabsend.org/pair#c=ABCD2345"
-    private val phone = "PhoneNumber-0123456789_abcdefghijklmnopqrs"
+    private val phone = "LinkNonce-0123456789_abcdefghijklmnopqrs"
 
     // --- the rule for the door -------------------------------------------------
 
@@ -130,51 +130,51 @@ class AccountFirstRunTest {
     fun `the store makes one number, reuses it, and moves its day on each time a sheet asks`() {
         val store = Store.over(MemoryPrefs())
         val start = 1_000_000_000L
-        assertNull(store.livePhoneNumber(start))
-        val first = store.phoneNumber(start)
+        assertNull(store.liveLinkNonce(start))
+        val first = store.linkNonce(start)
         assertTrue(first, AccountSetup.isPlausibleNumber(first))
-        assertEquals(first, store.livePhoneNumber(start))
+        assertEquals(first, store.liveLinkNonce(start))
         // Asking again later hands out the same number.
         val dayLater = start + AccountSetup.PENDING_WINDOW_MS - 1
-        assertEquals(first, store.phoneNumber(dayLater))
+        assertEquals(first, store.linkNonce(dayLater))
         // ...and its day starts again from there: still live past the first day.
-        assertEquals(first, store.livePhoneNumber(start + AccountSetup.PENDING_WINDOW_MS + 60_000))
+        assertEquals(first, store.liveLinkNonce(start + AccountSetup.PENDING_WINDOW_MS + 60_000))
         // Left alone for more than a day it is gone, and the next sheet makes a new one.
         val afterLonely = dayLater + AccountSetup.PENDING_WINDOW_MS + 1
-        assertNull(store.livePhoneNumber(afterLonely))
-        val second = store.phoneNumber(afterLonely)
+        assertNull(store.liveLinkNonce(afterLonely))
+        val second = store.linkNonce(afterLonely)
         assertTrue(first != second)
-        assertEquals(second, store.livePhoneNumber(afterLonely))
+        assertEquals(second, store.liveLinkNonce(afterLonely))
     }
 
     @Test
     fun `reading the number never makes one, and a clock set back reads as none`() {
         val store = Store.over(MemoryPrefs())
         val start = 1_000_000_000L
-        assertNull(store.livePhoneNumber(start))
-        assertNull(store.livePhoneNumber(start))
-        val number = store.phoneNumber(start)
-        assertEquals(number, store.livePhoneNumber(start + 1))
-        assertNull(store.livePhoneNumber(start - 1))
+        assertNull(store.liveLinkNonce(start))
+        assertNull(store.liveLinkNonce(start))
+        val number = store.linkNonce(start)
+        assertEquals(number, store.liveLinkNonce(start + 1))
+        assertNull(store.liveLinkNonce(start - 1))
     }
 
     @Test
     fun `finishing the pairing and unpairing both forget the number`() {
         val store = Store.over(MemoryPrefs())
-        store.phoneNumber(1_000L)
-        store.forgetPhoneNumber()
-        assertNull(store.livePhoneNumber(1_000L))
-        store.phoneNumber(1_000L)
+        store.linkNonce(1_000L)
+        store.forgetLinkNonce()
+        assertNull(store.liveLinkNonce(1_000L))
+        store.linkNonce(1_000L)
         store.clear()
-        assertNull(store.livePhoneNumber(1_000L))
+        assertNull(store.liveLinkNonce(1_000L))
     }
 
     @Test
     fun `a stored number that was damaged is no number`() {
         val prefs = MemoryPrefs()
-        prefs.values["account.phoneNumber"] = "not a number!"
-        prefs.values["account.phoneNumberAt"] = 1_000L
-        assertNull(Store.over(prefs).livePhoneNumber(1_000L))
+        prefs.values["account.linkNonce"] = "not a number!"
+        prefs.values["account.linkNonceAt"] = 1_000L
+        assertNull(Store.over(prefs).liveLinkNonce(1_000L))
     }
 
     @Test
@@ -206,15 +206,6 @@ class AccountFirstRunTest {
         for (bad in listOf("", "short", "has space ${"a".repeat(30)}")) {
             assertEquals("https://account.tabsend.org/start?from=app", AccountSetup.url(AccountSetup.Page.START, number = bad))
         }
-    }
-
-    @Test
-    fun `Google's token goes in ahead of the number, which stays in the fragment`() {
-        val url = AccountSetup.url(AccountSetup.Page.START, number = phone)
-        assertEquals(
-            "https://account.tabsend.org/start?from=app&gpt=TOKEN#n=$phone",
-            io.tabsend.app.logic.LinkOut.withToken(url, "TOKEN"),
-        )
     }
 
     // --- the links the account site emails -----------------------------------

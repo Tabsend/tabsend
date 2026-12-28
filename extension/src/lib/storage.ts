@@ -59,6 +59,7 @@ const KEYS = {
   picturesAskClosed: 'picturesAskClosed',
   shareFirstHomeAt: 'shareFirstHomeAt',
   shareDismissedAt: 'shareDismissedAt',
+  keptDevices: 'keptDevices',
 } as const
 
 /** Keep opened-message ids around for twice the default TTL, then prune. */
@@ -470,6 +471,18 @@ export const getRelayHealth = () => get<RelayHealth>(KEYS.relayHealth)
 export const setRelayHealth = (v: RelayHealth) => set(KEYS.relayHealth, v)
 
 /**
+ * The old entries the user answered "Keep" for on the "Replaced by Dia 2?" line
+ * (PLANS.md P-31 item 5), for the endpoint this browser was then. Local only:
+ * nothing is sent to the relay. A new pairing starts with none.
+ */
+export interface KeptDevices {
+  selfId: string
+  ids: string[]
+}
+export const getKeptDevices = () => get<KeptDevices>(KEYS.keptDevices)
+export const setKeptDevices = (v: KeptDevices) => set(KEYS.keptDevices, v)
+
+/**
  * Drop every RELAY-SCOPED bit of local state (relay switch / unpair). The device
  * token, endpoint id, group id, cached endpoints, push subscription (+ its VAPID
  * key), source prefs (MRU/primary are old-relay endpoint ids), the source-side
@@ -508,6 +521,7 @@ export async function clearRegistrationState(): Promise<void> {
     KEYS.historyAnnounced,
     KEYS.historyUnsupportedAt,
     KEYS.unreachableDevices,
+    KEYS.keptDevices,
   ])
 }
 

@@ -46,7 +46,15 @@ function wsUrlFor(relayUrl: string): string {
   return url.toString()
 }
 
-export function createWsClient(opts: { onEvent: (event: ServerStreamEvent) => void }): WsClient {
+export interface WsClientOptions {
+  onEvent: (event: ServerStreamEvent) => void
+  /** A socket has just opened: anything sent while it was down is waiting in the queue. */
+  onOpen?: () => void
+  /** A frame (a `pong` included) came from the relay: the socket is alive right now. */
+  onAlive?: () => void
+}
+
+export function createWsClient(opts: WsClientOptions): WsClient {
   let socket: WebSocket | null = null
   let pingTimer: ReturnType<typeof setInterval> | undefined
   let reconnectTimer: ReturnType<typeof setTimeout> | undefined
@@ -119,9 +127,9 @@ export function createWsClient(opts: { onEvent: (event: ServerStreamEvent) => vo
     socket = ws
 
     ws.addEventListener('open', () => {
-      attempt = 0
       send({ type: 'hello', deviceToken: currentToken as never })
       pingTimer = setInterval(() => ping(ws), PING_MS)
+      opts.onOpen?.()
     })
 
     ws.addEventListener('message', (ev: MessageEvent) => {
@@ -129,6 +137,14 @@ export function createWsClient(opts: { onEvent: (event: ServerStreamEvent) => vo
       if (socket === ws && pongTimer) {
         clearTimeout(pongTimer)
         pongTimer = undefined
+      }
+      if (socket === ws) {
+        // The backoff starts over on the relay's first answer, not on 'open': a relay
+        // that takes the socket and then refuses the hello (a connection cap, a bad
+        // token) closes it at once, and resetting on 'open' turned that into a
+        // reconnect, and a catch-up poll, every second.
+        attempt = 0
+        opts.onAlive?.()
       }
       let event: ServerStreamEvent
       try {

@@ -426,4 +426,12 @@ class HistoryTest {
         val dia = device("dia", "Dia")
         assertEquals(SendAgainTarget.Same(dia), History.sendAgainTarget("dia", emptySet(), listOf(dia), emptyList()))
     }
+
+    @Test
+    fun aResentLinkHidesItsNeverArrivedRow() {
+        fun r(id: String, d: Delivery, url: String = "https://a.example/") =
+            HistoryRow(id = id, direction = Direction.SENT, delivery = d, targetEndpointId = "x", url = url, at = "2026-11-13T00:00:00Z")
+        assertEquals(listOf("new"), History.withoutResent(listOf(r("new", Delivery.WAITING), r("old", Delivery.NEVER_ARRIVED))).map { it.id })
+        assertEquals(2, History.withoutResent(listOf(r("b", Delivery.ARRIVED, "https://b.example/"), r("old", Delivery.NEVER_ARRIVED))).size)
+    }
 }

@@ -1,0 +1,447 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  "Send from this phone" (PLANS.md P-32 item 2, layout A): the full step after pairing, and the
+  same screen from "Show me how", Settings and the one reminder. Three tabs pick the app the
+  first step is for; a small drawing of the share sheet; three steps; "Try it now" and "Not
+  now". The column stops at 560dp on a wide screen. SendGuideActivity fills it.
+-->
+<androidx.core.widget.NestedScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/guideRoot"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/ts_phone_ground"
+    android:fillViewport="true">
+
+    <androidx.constraintlayout.widget.ConstraintLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:paddingStart="20dp"
+        android:paddingTop="32dp"
+        android:paddingEnd="20dp"
+        android:paddingBottom="16dp">
+
+        <LinearLayout
+            android:id="@+id/guideColumn"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toTopOf="parent"
+            app:layout_constraintWidth_max="560dp">
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:accessibilityHeading="true"
+                android:text="@string/guide_title"
+                android:textAppearance="@style/TextAppearance.Tabsend.ScreenHeadline" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:text="@string/guide_subtitle"
+                android:textAppearance="@style/TextAppearance.Tabsend.Body"
+                android:textColor="@color/ts_phone_muted" />
+
+            <!-- Chrome / Samsung / Other apps. One is always picked. -->
+            <com.google.android.material.button.MaterialButtonToggleGroup
+                android:id="@+id/guideTabs"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:contentDescription="@string/guide_tabs_label"
+                app:selectionRequired="true"
+                app:singleSelection="true">
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/guideTabChrome"
+                    style="@style/Widget.Tabsend.Button.GuideTab"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="@string/guide_tab_chrome" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/guideTabSamsung"
+                    style="@style/Widget.Tabsend.Button.GuideTab"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:contentDescription="@string/guide_tab_samsung_spoken"
+                    android:text="@string/guide_tab_samsung" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/guideTabOther"
+                    style="@style/Widget.Tabsend.Button.GuideTab"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="@string/guide_tab_other" />
+            </com.google.android.material.button.MaterialButtonToggleGroup>
+
+            <!-- ===== The drawing: a share sheet, simplified ===== -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:background="@drawable/bg_guide_card"
+                android:orientation="vertical"
+                android:paddingStart="14dp"
+                android:paddingTop="14dp"
+                android:paddingEnd="14dp"
+                android:paddingBottom="12dp">
+
+                <!-- The page and the row of devices: one picture to a screen reader. -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:contentDescription="@string/guide_picture_label"
+                    android:importantForAccessibility="yes"
+                    android:orientation="vertical">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:importantForAccessibility="noHideDescendants"
+                        android:orientation="horizontal">
+
+                        <View
+                            android:layout_width="36dp"
+                            android:layout_height="36dp"
+                            android:background="@drawable/bg_sketch_square" />
+
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="10dp"
+                            android:layout_weight="1"
+                            android:orientation="vertical">
+
+                            <LinearLayout
+                                android:layout_width="match_parent"
+                                android:layout_height="8dp"
+                                android:orientation="horizontal"
+                                android:weightSum="10">
+
+                                <View
+                                    android:layout_width="0dp"
+                                    android:layout_height="match_parent"
+                                    android:layout_weight="7"
+                                    android:background="@drawable/bg_sketch_title" />
+                            </LinearLayout>
+
+                            <TextView
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="3dp"
+                                android:fontFamily="@font/courierprime_regular"
+                                android:maxLines="1"
+                                android:text="@string/guide_picture_url"
+                                android:textColor="@color/ts_phone_muted"
+                                android:textSize="12sp" />
+                        </LinearLayout>
+                    </LinearLayout>
+
+                    <!-- Two devices with the Tabsend badge, then two blank apps. -->
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp"
+                        android:importantForAccessibility="noHideDescendants"
+                        android:orientation="horizontal">
+
+                        <LinearLayout
+                            android:layout_width="62dp"
+                            android:layout_height="wrap_content"
+                            android:gravity="center_horizontal"
+                            android:orientation="vertical">
+
+                            <FrameLayout
+                                android:layout_width="55dp"
+                                android:layout_height="55dp"
+                                android:layout_marginStart="3dp">
+
+                                <ImageView
+                                    android:importantForAccessibility="no"
+                                    android:layout_width="52dp"
+                                    android:layout_height="52dp"
+                                    android:background="@drawable/bg_icon_container"
+                                    android:padding="13dp"
+                                    android:src="@drawable/ic_device_laptop" />
+
+                                <ImageView
+                                    android:importantForAccessibility="no"
+                                    android:layout_width="20dp"
+                                    android:layout_height="20dp"
+                                    android:layout_gravity="bottom|end"
+                                    android:background="@drawable/bg_badge_ring"
+                                    android:padding="2dp"
+                                    android:src="@mipmap/ic_launcher_round" />
+                            </FrameLayout>
+
+                            <TextView
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="2dp"
+                                android:gravity="center_horizontal"
+                                android:text="@string/guide_picture_device_mac"
+                                android:textAppearance="@style/TextAppearance.Tabsend.SketchLabel" />
+                        </LinearLayout>
+
+                        <LinearLayout
+                            android:layout_width="62dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="14dp"
+                            android:gravity="center_horizontal"
+                            android:orientation="vertical">
+
+                            <FrameLayout
+                                android:layout_width="55dp"
+                                android:layout_height="55dp"
+                                android:layout_marginStart="3dp">
+
+                                <ImageView
+                                    android:importantForAccessibility="no"
+                                    android:layout_width="52dp"
+                                    android:layout_height="52dp"
+                                    android:background="@drawable/bg_icon_container"
+                                    android:padding="13dp"
+                                    android:src="@drawable/ic_device_browser" />
+
+                                <ImageView
+                                    android:importantForAccessibility="no"
+                                    android:layout_width="20dp"
+                                    android:layout_height="20dp"
+                                    android:layout_gravity="bottom|end"
+                                    android:background="@drawable/bg_badge_ring"
+                                    android:padding="2dp"
+                                    android:src="@mipmap/ic_launcher_round" />
+                            </FrameLayout>
+
+                            <TextView
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="2dp"
+                                android:gravity="center_horizontal"
+                                android:text="@string/guide_picture_device_pc"
+                                android:textAppearance="@style/TextAppearance.Tabsend.SketchLabel" />
+                        </LinearLayout>
+
+                        <LinearLayout
+                            android:layout_width="52dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="14dp"
+                            android:gravity="center_horizontal"
+                            android:orientation="vertical">
+
+                            <View style="@style/Widget.Tabsend.SketchApp" />
+
+                            <View style="@style/Widget.Tabsend.SketchName" />
+                        </LinearLayout>
+
+                        <LinearLayout
+                            android:layout_width="52dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="14dp"
+                            android:gravity="center_horizontal"
+                            android:orientation="vertical">
+
+                            <View style="@style/Widget.Tabsend.SketchApp" />
+
+                            <View style="@style/Widget.Tabsend.SketchName" />
+                        </LinearLayout>
+                    </LinearLayout>
+                </LinearLayout>
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:text="@string/guide_picture_caption"
+                    android:textAppearance="@style/TextAppearance.Material3.BodySmall"
+                    android:textColor="@color/ts_phone_muted" />
+
+                <!-- The row of apps, with Tabsend ringed: where to tap. Decorative; step 2 says it. -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:importantForAccessibility="noHideDescendants"
+                    android:orientation="vertical">
+
+                    <View
+                        android:layout_width="match_parent"
+                        android:layout_height="1dp"
+                        android:layout_marginTop="12dp"
+                        android:background="@color/ts_panel" />
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp"
+                        android:orientation="horizontal">
+
+                        <LinearLayout
+                            android:layout_width="62dp"
+                            android:layout_height="wrap_content"
+                            android:gravity="center_horizontal"
+                            android:orientation="vertical">
+
+                            <ImageView
+                                android:importantForAccessibility="no"
+                                android:layout_width="60dp"
+                                android:layout_height="60dp"
+                                android:background="@drawable/bg_ring_accent"
+                                android:padding="5dp"
+                                android:src="@mipmap/ic_launcher_round" />
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="2dp"
+                                android:text="@string/app_name"
+                                android:textAppearance="@style/TextAppearance.Tabsend.SketchLabel"
+                                android:textColor="@color/ts_accent_fill"
+                                android:textStyle="bold" />
+                        </LinearLayout>
+
+                        <LinearLayout
+                            android:layout_width="52dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="14dp"
+                            android:layout_marginTop="4dp"
+                            android:gravity="center_horizontal"
+                            android:orientation="vertical">
+
+                            <View style="@style/Widget.Tabsend.SketchApp" />
+
+                            <View style="@style/Widget.Tabsend.SketchName" />
+                        </LinearLayout>
+
+                        <LinearLayout
+                            android:layout_width="52dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="14dp"
+                            android:layout_marginTop="4dp"
+                            android:gravity="center_horizontal"
+                            android:orientation="vertical">
+
+                            <View style="@style/Widget.Tabsend.SketchApp" />
+
+                            <View style="@style/Widget.Tabsend.SketchName" />
+                        </LinearLayout>
+
+                        <LinearLayout
+                            android:layout_width="52dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="14dp"
+                            android:layout_marginTop="4dp"
+                            android:gravity="center_horizontal"
+                            android:orientation="vertical">
+
+                            <View style="@style/Widget.Tabsend.SketchApp" />
+
+                            <View style="@style/Widget.Tabsend.SketchName" />
+                        </LinearLayout>
+                    </LinearLayout>
+                </LinearLayout>
+            </LinearLayout>
+
+            <!-- ===== The three steps. Only the first changes with the tab. ===== -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:background="@drawable/bg_panel"
+                android:orientation="vertical"
+                android:paddingStart="16dp"
+                android:paddingTop="6dp"
+                android:paddingEnd="16dp"
+                android:paddingBottom="6dp">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal"
+                    android:paddingTop="8dp"
+                    android:paddingBottom="8dp">
+
+                    <TextView
+                        android:id="@+id/guideStep1Number"
+                        style="@style/Widget.Tabsend.GuideStepNumber" />
+
+                    <TextView
+                        android:id="@+id/guideStep1"
+                        style="@style/Widget.Tabsend.GuideStepText"
+                        android:accessibilityLiveRegion="polite" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal"
+                    android:paddingTop="8dp"
+                    android:paddingBottom="8dp">
+
+                    <TextView
+                        android:id="@+id/guideStep2Number"
+                        style="@style/Widget.Tabsend.GuideStepNumber" />
+
+                    <TextView
+                        style="@style/Widget.Tabsend.GuideStepText"
+                        android:text="@string/guide_step2" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal"
+                    android:paddingTop="8dp"
+                    android:paddingBottom="8dp">
+
+                    <TextView
+                        android:id="@+id/guideStep3Number"
+                        style="@style/Widget.Tabsend.GuideStepNumber" />
+
+                    <TextView
+                        style="@style/Widget.Tabsend.GuideStepText"
+                        android:text="@string/guide_step3" />
+                </LinearLayout>
+            </LinearLayout>
+        </LinearLayout>
+
+        <!-- At the foot of a tall screen; right under the steps when the screen scrolls. -->
+        <LinearLayout
+            android:id="@+id/guideButtons"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="20dp"
+            android:orientation="vertical"
+            app:layout_constraintBottom_toBottomOf="parent"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toBottomOf="@id/guideColumn"
+            app:layout_constraintVertical_bias="1"
+            app:layout_constraintWidth_max="560dp">
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/guideTry"
+                style="@style/Widget.Material3.Button"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:minHeight="56dp"
+                android:text="@string/guide_try"
+                android:textAllCaps="false" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/guideNotNow"
+                style="@style/Widget.Tabsend.Button.Tertiary"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/guide_not_now" />
+        </LinearLayout>
+    </androidx.constraintlayout.widget.ConstraintLayout>
+</androidx.core.widget.NestedScrollView>

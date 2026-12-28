@@ -64,7 +64,7 @@ const payload: SendPayload = {
   title: 'Setting up a LAN relay',
   sentAt: '2026-07-29T12:00:00.000Z' as IsoTimestamp,
 }
-const sendToTarget = vi.fn(async () => ({ ok: true, queued: false, offline: false }))
+const sendToTarget = vi.fn(async () => ({ ok: true, offline: false }))
 vi.mock('./send', () => ({
   captureSelectedTabs: vi.fn(async () => [payload]),
   sendToTarget: (...args: unknown[]) => sendToTarget(...(args as [])),

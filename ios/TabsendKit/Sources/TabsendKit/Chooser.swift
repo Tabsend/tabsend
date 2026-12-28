@@ -1,50 +1,79 @@
 import Foundation
 
 /// Target chooser ordering, mirroring android/.../logic/Chooser.kt:
-/// drop self and consoles; sort primary -> MRU rank -> label; presence never
-/// gates selectability, it only decorates.
+/// drop self and consoles; sort primary -> MRU rank -> label. A row says nothing
+/// about another device's presence (owner ruling 2026-11-12): the relay cannot know
+/// whether a closed phone will get a tab, so "Online", "Offline" or "Status unknown"
+/// claimed more than anyone knew. Only a problem is shown, see `problem(...)`.
 public enum Chooser {
     public struct Row: Identifiable, Equatable, Sendable {
         public var endpoint: Endpoint
         public var isPrimary: Bool
-        /// Online AND confirmed by a list we actually just fetched — see `presenceKnown`.
-        public var online: Bool
+        /// Not used in 30 days: see `isNotUsedRecently`.
         public var stale: Bool
-        /// False when the list came from cache, so `presence` is a snapshot of
-        /// unknown age and no dot may claim it (mirrors the extension's
-        /// PRESENCE_TRUST_MS and Chooser.kt's presenceKnown).
-        public var presenceKnown: Bool = true
         public var id: String { endpoint.id }
     }
 
     public static let staleHorizonSeconds: TimeInterval = 30 * 24 * 60 * 60
 
-    /// - Parameter presenceKnown: pass `false` when `endpoints` came from the
-    ///   cache rather than a live list. The relay only calls an endpoint online
-    ///   for `Wire.presenceOnlineThresholdSeconds` after its last heartbeat, so a
-    ///   cached verdict cannot be shown as fact — a green dot beside an
-    ///   unreachable relay is a claim nobody can check (dogfood 2026-08-05).
+    /// What is wrong with a device, the only thing its row may say about its status, in
+    /// this order. Nil for a healthy device: the row then shows just its kind.
+    public enum Problem: Equatable, Sendable {
+        /// Google or Apple proved Tabsend uninstalled there (PLANS P-31 item 3).
+        case uninstalled
+        /// The relay said the trial ended, so sending is paused for the whole group.
+        case paused
+        /// Not open now and last seen more than 30 days ago.
+        case notUsedIn30Days
+    }
+
+    /// Not open now and last seen more than 30 days ago (or never). A last-seen time is
+    /// a fact about the past, so this holds for a cached list as much as a fresh one.
+    public static func isNotUsedRecently(_ endpoint: Endpoint, now: Date = Date()) -> Bool {
+        if endpoint.isOnline { return false }
+        guard let lastSeen = WireDate.date(from: endpoint.lastSeenAt) else { return true }
+        return now.timeIntervalSince(lastSeen) > staleHorizonSeconds
+    }
+
+    /// The one problem a device row shows, or nil for none. This device is never
+    /// uninstalled or unused from its own point of view.
+    public static func problem(
+        for endpoint: Endpoint,
+        isThisDevice: Bool,
+        paused: Bool,
+        now: Date = Date()
+    ) -> Problem? {
+        if !isThisDevice && endpoint.uninstalledAt != nil { return .uninstalled }
+        if paused { return .paused }
+        if !isThisDevice && isNotUsedRecently(endpoint, now: now) { return .notUsedIn30Days }
+        return nil
+    }
+
+    /// The status half of a device row that has not been used in a month: "Chrome · Not
+    /// used in 30 days".
+    public static var notUsedIn30DaysLine: String {
+        String(
+            localized: "Not used in 30 days",
+            bundle: .module,
+            comment: "Status of a device in the device list when it has not been open for more than 30 days: \"Chrome · Not used in 30 days\". Shown in grey. Links can still be sent to it. Keep it short."
+        )
+    }
+
     public static func build(
         endpoints: [Endpoint],
         selfEndpointId: String,
         prefs: SourcePrefs,
-        now: Date = Date(),
-        presenceKnown: Bool = true
+        now: Date = Date()
     ) -> [Row] {
         let candidates = endpoints.filter { $0.id != selfEndpointId && $0.kind != "console" }
         let mruRank = Dictionary(
             uniqueKeysWithValues: prefs.recentTargetIds.enumerated().map { ($1, $0) }
         )
         let rows = candidates.map { endpoint -> Row in
-            let online = endpoint.isOnline
-            let lastSeen = WireDate.date(from: endpoint.lastSeenAt)
-            let stale = !online && (lastSeen.map { now.timeIntervalSince($0) > staleHorizonSeconds } ?? true)
-            return Row(
+            Row(
                 endpoint: endpoint,
                 isPrimary: endpoint.id == prefs.primaryTargetId,
-                online: presenceKnown && online,
-                stale: stale,
-                presenceKnown: presenceKnown
+                stale: isNotUsedRecently(endpoint, now: now)
             )
         }
         return rows.sorted { a, b in
@@ -69,13 +98,6 @@ public enum Feedback {
             localized: "Sent to \(label)",
             bundle: .module,
             comment: "Share-sheet confirmation that a tab was sent. %@ is the name of the receiving device, such as \"Work laptop\". Keep it short: it is a toast."
-        )
-    }
-    public static func sentQueued(to label: String) -> String {
-        String(
-            localized: "Sent to \(label). Opens when it wakes",
-            bundle: .module,
-            comment: "Share-sheet confirmation when the receiving device is asleep and will open the tab when it wakes. %@ is the name of the receiving device. Keep it short: it is a toast."
         )
     }
     public static var sourceOffline: String {

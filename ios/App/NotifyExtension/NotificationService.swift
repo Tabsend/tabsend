@@ -22,8 +22,9 @@ import TabsendKit
 ///
 /// When it cannot fill the push in (time runs out, the relay does not answer, the phone
 /// has not been unlocked since it restarted so the keys cannot be read, or the only thing
-/// waiting is a blocked link), iOS shows the plain "New link" text, and the app collects
-/// the link when it next opens.
+/// waiting is a blocked link), the extension hands back the push with the words "New link" put
+/// in (`LinkNotification.fallbackContent`; a push with no text at all shows as "Notification"),
+/// and the app collects the link when it next opens.
 final class NotificationService: UNNotificationServiceExtension {
     private let reply = Reply()
     private var work: Task<Void, Never>?
@@ -35,6 +36,9 @@ final class NotificationService: UNNotificationServiceExtension {
         reply.start(fallback: request.content, handler: contentHandler)
         let reply = self.reply
         work = Task {
+            // Before any answer: the category carries the words iOS shows on a locked screen
+            // that hides previews. A phone updated but not opened yet has not registered it.
+            await LinkNotification.registerCategory()
             await Self.collect(reply: reply)
             reply.finish()
         }
@@ -114,7 +118,12 @@ private final class Reply: @unchecked Sendable {
 
     func finish() {
         let answer: ((UNNotificationContent) -> Void, UNNotificationContent)? = lock.withLock {
-            guard !answered, let handler, let content = first ?? fallback else { return nil }
+            guard !answered, let handler else { return nil }
+            // No link taken: the push as it came, with the words "New link" put in. Handed back
+            // bare, a key-only push shows as iOS's generic "Notification".
+            guard let content = first ?? fallback.map(LinkNotification.fallbackContent(for:)) else {
+                return nil
+            }
             answered = true
             return (handler, content)
         }

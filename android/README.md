@@ -15,7 +15,21 @@ WS fast path while the app is alive (plus an "Instant delivery" foreground
 service enabled by default for the background), an ~5-min alarm poll chain, the 15-min WorkManager
 backstop, and drain on open/boot.
 
-- `applicationId` `io.tabsend.app`, `versionName` `0.6.1`, `minSdk` 26, `targetSdk`/`compileSdk` 34.
+- `applicationId` `io.tabsend.app`, `minSdk` 26, `targetSdk`/`compileSdk` 36. The version is
+  `appVersion` in `app/build.gradle.kts`; the build adds its number and commit to it.
+- Two store builds (Gradle flavours, PLANS.md P-37). **play** is Google Play, the GitHub APK and
+  the owner's installs: it carries Firebase Messaging (Google push) and Google's Play Billing
+  library (the link-out program, one use only). **fdroid** is for F-Droid, which accepts no
+  Google library: that flavour has none, and `checkFdroidClasspath` fails the build if one ever
+  appears. Its stand-ins are in `app/src/fdroid` (`GooglePush`, `FdroidLinkOut`); the Google code
+  is in `app/src/play`. Everything else is shared in `app/src/main`. The F-Droid build always
+  shows the account door and has no wake-up push, so it uses the foreground service and the poll
+  chain like any phone without Google (`docs/FDROID.md`).
+- Two build types. The **debug** build is the GitHub test APK: not shrunk, with pseudo-locales. The
+  **release** build is the store build (Play, F-Droid): R8 shrinks and renames the code and drops unused
+  resources (PLANS.md P-34). The few classes reached by name are kept in
+  `app/proguard-rules.pro`. Unit tests run on the debug build, so a release build is tried on an
+  emulator before each release (`docs/RELEASE_CHECKLIST.md` §6).
 - Single-activity, Material 3 (classic Views — no Compose compiler).
 - E2E `crypto_box` interoperates **byte-for-byte** with the extension/server
   (proven by a libsodium-generated vector — see `app/src/test/.../CryptoInteropTest`).
@@ -24,14 +38,14 @@ backstop, and drain on open/boot.
 
 ## Build from the command line (no Android Studio)
 
-Toolchain (installed once via Homebrew on this machine):
+Toolchain (for example via Homebrew on a Mac):
 
 ```bash
 brew install openjdk@17                      # JDK (keg-only, no sudo)
 brew install --cask android-commandlinetools # sdkmanager + SDK root
 # SDK root: /opt/homebrew/share/android-commandlinetools
 yes | sdkmanager --licenses
-sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0"
+sdkmanager "platform-tools" "platforms;android-36" "build-tools;36.0.0"
 ```
 
 Point the build at the SDK (either is fine):
@@ -45,12 +59,16 @@ export JAVA_HOME=/opt/homebrew/opt/openjdk@17
 Then, from `android/`:
 
 ```bash
-./gradlew test           # JVM unit tests (crypto interop + logic) — no emulator
-./gradlew assembleDebug  # → app/build/outputs/apk/debug/app-debug.apk
+./gradlew testPlayDebugUnitTest testFdroidDebugUnitTest  # JVM unit tests (crypto interop + logic), both builds — no emulator
+./gradlew assemblePlayDebug   # → app/build/outputs/apk/play/debug/app-play-debug.apk
+./gradlew bundlePlayRelease   # → app/build/outputs/bundle/playRelease/app-play-release.aab (minified, unsigned)
+./gradlew assembleFdroidRelease checkFdroidClasspath  # the F-Droid build, and proof it holds no Google library
 ```
 
-The Gradle wrapper (8.9) is committed, so the first run just downloads the
-distribution + AGP 8.5.2 / Kotlin 1.9.24 deps.
+The Gradle wrapper (8.11.1) is committed, so the first run just downloads the
+distribution + AGP 8.9.3 / Kotlin 1.9.24 deps. The release bundle carries R8's mapping file
+(`BUNDLE-METADATA/com.android.tools.build.obfuscation/proguard.map`), so Google Play shows
+crash reports with the real names.
 
 ## Layout
 

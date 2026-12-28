@@ -6,7 +6,6 @@ import { localizePage } from '../lib/i18n-dom'
 import type { ChooserRow, ChooserView, HeldTab, SendResult, StateView } from '../lib/model'
 import { hasRelayAccess } from '../lib/relay-access'
 import {
-  agoLine,
   feedbackCopy,
   goneTargetCopy,
   heldTabLabel,
@@ -31,7 +30,7 @@ import { paintShareBox } from './share-box'
 
 /**
  * The toolbar popup chooser (MVP slice of INTERACTION_FLOWS §3.1): ordered
- * target rows (device tile, name, "Kind · status"); click a row to send; a zero-target empty
+ * target rows (device tile, name, kind and any problem); click a row to send; a zero-target empty
  * state that links to first-run; and a persistent "+ Add device" pill in the
  * header — same spot whether the list is empty, has one device, or several —
  * so pairing another profile is never just a small footer link away. The pill
@@ -134,8 +133,8 @@ function deviceTile(endpoint: Endpoint): HTMLSpanElement {
 }
 
 /**
- * The second line of a row ("Browser · online") as ONE message, so a language can order the
- * kind and the status as it needs. The status stays an element of its own (it takes its
+ * The second line of a row ("Phone · uninstalled") as ONE message, so a language can order
+ * the kind and the status as it needs. The status stays an element of its own (it takes its
  * colour from its class, and sendTo() swaps its text for "sending…"), so the finished line
  * is cut around the status text instead of being built from pieces.
  */
@@ -148,34 +147,55 @@ function subLine(kind: string, status: HTMLElement): Array<string | Node> {
   return [line.slice(0, at), status, line.slice(at + word.length)]
 }
 
+/**
+ * What is wrong with a row, said in place of a status, or null when nothing is.
+ * A row says nothing about another device's presence (owner ruling 2026-11-12): the
+ * relay cannot know whether a closed phone will get a tab, so "online", "offline" and
+ * "last seen" claimed more than anyone knows. Only a problem is worth a word.
+ */
+function rowProblem(row: ChooserRow): { shown: string; spoken: string; broken: boolean } | null {
+  if (row.endpoint.uninstalledAt) {
+    // Google or Apple proved Tabsend uninstalled there (P-31 item 3), so the relay
+    // refuses sends to it. Said in red; Remove is in the device list.
+    return {
+      shown: unreachableCopy.uninstalledStatus,
+      spoken: t('chooser.row.spoken.uninstalled'),
+      broken: true,
+    }
+  }
+  if (row.unreachable) {
+    // The relay has already refused a send to it (P-20). The card above says what to do.
+    const said = unreachableCopy.rowStatus
+    return { shown: said, spoken: said, broken: true }
+  }
+  if (row.stale) {
+    // Last seen more than 30 days ago (policy.ts); still selectable, just visibly aged.
+    return {
+      // Lowercase after "Phone · ", like "uninstalled" and "not connected".
+      shown: t('chooser.row.spoken.notUsed'),
+      spoken: t('chooser.row.spoken.notUsed'),
+      broken: false,
+    }
+  }
+  return null
+}
+
 function renderRow(row: ChooserRow): HTMLLIElement {
   const li = document.createElement('li')
   const btn = document.createElement('button')
   btn.dataset.endpointId = row.endpoint.id
-  // Never announce a presence we can't stand behind: with the relay unreachable
-  // the list is a snapshot, and reading out "online" from it is the spoken
-  // version of the green dot that started this (dogfood 2026-08-05).
-  const ago = agoLine(row.endpoint.lastSeenAt, Date.now())
-  const presence = row.endpoint.uninstalledAt
-    ? t('chooser.row.spoken.uninstalled')
-    : !row.presenceKnown
-      ? t('chooser.row.spoken.unknown', { ago })
-      : row.endpoint.presence === 'online'
-        ? t('chooser.row.spoken.online')
-        : t('chooser.row.spoken.offline', { ago })
+  const problem = rowProblem(row)
   btn.setAttribute(
     'aria-label',
     t('chooser.row.aria', {
       count: selectedCount,
       device: row.endpoint.label,
       isMain: row.isPrimary ? 'yes' : 'no',
-      presence,
+      hasProblem: problem ? 'yes' : 'no',
+      problem: problem?.spoken ?? '',
     }),
   )
 
-  // Presence is said in WORDS on the second line ("Browser · online"), not by a
-  // coloured dot: the same three answers the dot gave (online / offline /
-  // can't tell), plus the last-seen age wherever online isn't a known fact.
   btn.append(deviceTile(row.endpoint))
 
   const text = document.createElement('span')
@@ -198,38 +218,20 @@ function renderRow(row: ChooserRow): HTMLLIElement {
     nameLine.append(main)
   }
 
+  // The second line is the device kind, plus the problem when there is one.
   const sub = document.createElement('span')
   sub.className = 'row-sub'
-  // `.last-seen` is the status word: sendTo() swaps it for "sending…" and back.
-  const status = document.createElement('span')
-  status.className = 'last-seen'
-  if (row.unreachable) {
-    // Said instead of presence: whatever the list last heard, the relay has
-    // already refused a send to it (P-20). The card above says what to do.
-    status.classList.add('broken')
-    status.textContent = unreachableCopy.rowStatus
-  } else if (row.endpoint.uninstalledAt) {
-    // Google or Apple proved Tabsend uninstalled there (P-31 item 3), so the relay
-    // refuses sends to it. Said in red instead of presence; Remove is in the device list.
-    status.classList.add('broken')
-    status.textContent = unreachableCopy.uninstalledStatus
-  } else if (row.presenceKnown && row.endpoint.presence === 'online') {
-    status.classList.add('online')
-    status.textContent = t('chooser.row.status.online')
-  } else if (row.presenceKnown) {
-    // A long-offline endpoint reads as "inactive" (stale policy) rather than a
-    // fresh "last seen"; still selectable — presence never gates a send.
-    status.textContent = row.stale
-      ? t('chooser.row.status.inactive')
-      : t('chooser.row.status.offline', { ago })
+  const kind = deviceKindWord(row.endpoint)
+  sub.dataset.kind = kind
+  if (problem) {
+    // `.last-seen` is the status: sendTo() swaps it for "sending…" and back.
+    const status = document.createElement('span')
+    status.className = problem.broken ? 'last-seen broken' : 'last-seen'
+    status.textContent = problem.shown
+    sub.append(...subLine(kind, status))
   } else {
-    // Unknown is a different KIND of answer from offline, so it says so: with
-    // the relay unreachable the list is a snapshot, and only the age is fact.
-    status.textContent = row.stale
-      ? t('chooser.row.status.unknownInactive')
-      : t('chooser.row.status.unknown', { ago })
+    sub.append(kind)
   }
-  sub.append(...subLine(deviceKindWord(row.endpoint), status))
   text.append(nameLine, sub)
   btn.append(text)
 
@@ -305,18 +307,24 @@ async function sendTo(targetEndpointId: string, btn: HTMLButtonElement): Promise
   btn.classList.add('sending')
   let note = btn.querySelector<HTMLElement>('.last-seen')
   const restore = note?.textContent ?? null
+  // A healthy row's second line is the kind alone; "sending…" joins it the way a status would.
+  const sub = btn.querySelector<HTMLElement>('.row-sub')
+  const kind = sub?.dataset.kind
   if (!note) {
     note = document.createElement('span')
     note.className = 'last-seen'
-    btn.append(note)
+    note.textContent = t('chooser.row.sending')
+    if (sub && kind !== undefined) sub.replaceChildren(...subLine(kind, note))
+    else btn.append(note)
   }
   note.textContent = t('chooser.row.sending')
   // Put the row back the way it was, so a failure leaves an honest list behind
   // (the view is frozen while `sending`, so nothing else will repaint it).
   const undoSendingState = (): void => {
     btn.classList.remove('sending')
-    if (restore === null) note.remove()
-    else note.textContent = restore
+    if (restore !== null) note.textContent = restore
+    else if (sub && kind !== undefined) sub.replaceChildren(kind)
+    else note.remove()
   }
   const res = await rpcOk<{ ok: true; send: SendResult }>({ type: 'sendTo', targetEndpointId })
   const send = res.send
@@ -761,13 +769,13 @@ async function main(): Promise<void> {
   // "Loading…" is the honest thing to show while we genuinely don't know.
   if (cachedRes.chooser.targets.length > 0) renderChooser(cachedRes.chooser, state)
 
-  // The real thing, which also refreshes presence dots, the ⏳ outbox row and
+  // The real thing, which also refreshes the rows' problems, the ⏳ outbox row and
   // the relay-health strip. A send started before it lands must not be wiped.
   const chooserRes = await rpcOk<{ ok: true; chooser: ChooserView }>({ type: 'getChooser' })
   if (!sending) renderChooser(chooserRes.chooser, state)
 
   // Live updates while the popup is open: the SW pushes a 'refresh' over this
-  // port when a WS presence/ack/endpoint event lands, so the dots and the ⏳
+  // port when a WS presence/ack/endpoint event lands, so the rows and the ⏳
   // pending row stay current without polling. Socket down ⇒ no refreshes, no harm.
   connectLiveUpdates(state)
 }

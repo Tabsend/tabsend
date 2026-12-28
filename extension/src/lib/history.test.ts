@@ -15,6 +15,7 @@ import {
   projectRow,
   recordItem,
   splitLatest,
+  withoutResent,
 } from './history'
 import type { HistoryRow, InboxItem } from './model'
 
@@ -400,5 +401,18 @@ describe('splitLatest', () => {
     )
     expect(latest.map((r) => r.id)).toEqual(['5'])
     expect(earlier).toEqual([failed, batch, locked])
+  })
+})
+
+describe('withoutResent', () => {
+  const r = (id: string, state: HistoryRow['state'], url = 'https://a.example/') =>
+    ({ id, direction: 'sent', state, url }) as HistoryRow
+  it('hides a never-arrived send once the same link is sent again', () => {
+    const rows = [r('new', 'waiting'), r('old', 'never-arrived')]
+    expect(withoutResent(rows).map((x) => x.id)).toEqual(['new'])
+  })
+  it('keeps it when nothing newer carries the link', () => {
+    const rows = [r('other', 'arrived', 'https://b.example/'), r('old', 'never-arrived')]
+    expect(withoutResent(rows)).toHaveLength(2)
   })
 })

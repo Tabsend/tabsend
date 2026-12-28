@@ -12,6 +12,9 @@ import java.io.File
  * SECURITY_REVIEW G3, G4, G8, G9, G10]. Each is read as written, the way the relay's
  * Dockerfile test reads its Dockerfile, so undoing the fix fails here rather than on
  * someone's phone.
+ *
+ * The Google-only files (the manifest entries, `GooglePush`, `WakeMessagingService`) live in
+ * `src/play`; the F-Droid build has none of them (PLANS.md P-37, see `FdroidBuildTest`).
  */
 class PushWiringTest {
 
@@ -40,7 +43,7 @@ class PushWiringTest {
 
     @Test
     fun `the manifest turns off Firebase Messaging's automatic registration`() {
-        val manifest = source("src/main/AndroidManifest.xml")
+        val manifest = source("src/play/AndroidManifest.xml")
         val flag = Regex(
             """<meta-data\s+android:name="firebase_messaging_auto_init_enabled"\s+android:value="false"\s*/>""",
         )
@@ -55,13 +58,13 @@ class PushWiringTest {
             "TabsendApp must not start Firebase unconditionally",
             Regex("""GooglePush\.initialize\(""").containsMatchIn(app),
         )
-        val push = source("src/main/java/io/tabsend/app/push/GooglePush.kt")
+        val push = source("src/play/java/io/tabsend/app/push/GooglePush.kt")
         assertTrue(body(push, "fun startIfInUse(").contains("if (isConfigured && inUse(context)) initialize(context)"))
     }
 
     @Test
     fun `the flag that starts Firebase at launch is written before Google is first asked`() {
-        val push = source("src/main/java/io/tabsend/app/push/GooglePush.kt")
+        val push = source("src/play/java/io/tabsend/app/push/GooglePush.kt")
         val token = body(push, "suspend fun token(")
         assertOrder(token, "putBoolean(K_IN_USE, true).commit()", "initialize(context)")
     }
@@ -69,7 +72,7 @@ class PushWiringTest {
     /** G4, and the verification pass: an update in progress is "cannot say", not "no". */
     @Test
     fun `Play Services is asked directly, and an update in progress is not read as absent`() {
-        val push = source("src/main/java/io/tabsend/app/push/GooglePush.kt")
+        val push = source("src/play/java/io/tabsend/app/push/GooglePush.kt")
         val asked = body(push, "fun playServices(")
         assertTrue(asked.contains("GoogleApiAvailabilityLight.getInstance()"))
         assertTrue(asked.contains("ConnectionResult.SERVICE_UPDATING -> null"))
@@ -84,7 +87,7 @@ class PushWiringTest {
      */
     @Test
     fun `forgetting Google goes ahead without Play Services, which no longer delivers to it`() {
-        val push = source("src/main/java/io/tabsend/app/push/GooglePush.kt")
+        val push = source("src/play/java/io/tabsend/app/push/GooglePush.kt")
         val forget = body(push, "suspend fun forget(")
         assertTrue(forget.contains("val tokenSettled = tokenGone || playServices(context) == false"))
         assertTrue(forget.contains("val installationGone = tokenSettled && settle { FirebaseInstallations.getInstance().delete() }"))
@@ -160,7 +163,7 @@ class PushWiringTest {
 
     @Test
     fun `a wake is drained whenever the phone is paired, enrolled or not`() {
-        val service = source("src/main/java/io/tabsend/app/push/WakeMessagingService.kt")
+        val service = source("src/play/java/io/tabsend/app/push/WakeMessagingService.kt")
         val onMessage = body(service, "override fun onMessageReceived(")
         assertTrue(onMessage.contains("Deliverer.drain(applicationContext, fromWake = true)"))
         assertEquals(

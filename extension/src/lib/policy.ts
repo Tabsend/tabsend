@@ -1,11 +1,11 @@
-import { type Endpoint, PRESENCE_ONLINE_THRESHOLD_SECONDS } from '@tabsend/shared'
+import type { Endpoint } from '@tabsend/shared'
 
 /**
  * Client-side reliability/UX policy constants that aren't wire contract.
  *
- * Presence itself is server-derived (PRESENCE_ONLINE_THRESHOLD_SECONDS in
- * @tabsend/shared) — the dots read straight off `Endpoint.presence`. Staleness
- * is a *separate, longer* horizon and, per ADR-0004's "pruned by last-seen"
+ * No device row shows another device's presence (owner ruling 2026-11-12: the
+ * relay cannot know whether a closed phone will get a tab). Staleness is the one
+ * status a row can carry ("Not used in 30 days") and, per ADR-0004's "pruned by last-seen"
  * follow-up, is resolved conservatively (Chunk 4b decision):
  *
  *   The relay NEVER auto-deletes an endpoint. An endpoint offline for longer
@@ -17,33 +17,6 @@ import { type Endpoint, PRESENCE_ONLINE_THRESHOLD_SECONDS } from '@tabsend/share
  */
 export const STALE_ENDPOINT_THRESHOLD_DAYS = 30
 export const STALE_ENDPOINT_THRESHOLD_MS = STALE_ENDPOINT_THRESHOLD_DAYS * 24 * 60 * 60 * 1000
-
-/**
- * How long a cached presence verdict is still worth showing as fact.
- *
- * The relay calls an endpoint online when its last heartbeat is inside
- * PRESENCE_ONLINE_THRESHOLD_SECONDS, so a snapshot of that verdict can only
- * outlive the same window — past it, "online" may already be false and we have
- * no way to know. The dots therefore go to an explicit UNKNOWN state rather than
- * keeping their last colour, which during a relay outage had the popup drawing a
- * confident green dot beside a banner saying the relay hadn't answered in two
- * hours (dogfood 2026-08-05).
- *
- * Deliberately the same horizon as the relay's, not a longer "close enough" one:
- * the whole point is that we stop claiming what we cannot check.
- */
-export const PRESENCE_TRUST_MS = PRESENCE_ONLINE_THRESHOLD_SECONDS * 1000
-
-/**
- * Is the presence in a snapshot taken at `fetchedAt` still claimable?
- *
- * `undefined` means we never recorded when the list was taken (a cache written
- * by an older build) — unknown, not fresh.
- */
-export function isPresenceFresh(fetchedAt: number | undefined, now: number = Date.now()): boolean {
-  if (fetchedAt === undefined) return false
-  return now - fetchedAt <= PRESENCE_TRUST_MS
-}
 
 /** True when an OFFLINE endpoint's last-seen is older than the stale horizon. */
 export function isStaleEndpoint(endpoint: Endpoint, now: number = Date.now()): boolean {

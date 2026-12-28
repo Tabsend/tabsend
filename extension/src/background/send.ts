@@ -365,7 +365,6 @@ async function runSend(
   if (!first) {
     return {
       ok: false,
-      queued: false,
       offline: false,
       failure: { kind: 'no-tab' },
     }
@@ -385,7 +384,6 @@ async function runSend(
       withTitle(
         {
           ok: false,
-          queued: false,
           offline: false,
           ...(cachedLabel ? { targetLabel: cachedLabel } : {}),
           failure: { kind: 'no-target' },
@@ -521,7 +519,6 @@ async function runSend(
         withTitle(
           {
             ok: held,
-            queued: false,
             offline: false,
             targetLabel: target.label,
             ...(count > 1 ? { rejectedCount: count } : {}),
@@ -533,9 +530,8 @@ async function runSend(
       )
     }
     await recordSend(targetEndpointId)
-    // Target-offline sends are accepted + queued server-side; the banner is honest
-    // about it ("opens when it wakes") so an asleep target never reads as failure.
-    const queued = target.presence === 'offline'
+    // Always the plain "Sent to X": the relay took it, and whether a closed device
+    // wakes for it is not something anyone here can know (owner ruling 2026-11-12).
     if (rejectedReal.length > 0) {
       // Some of the batch went, some was refused. The result carries both counts
       // AND the refusal, so no surface can read a partial delivery as "Sent N".
@@ -543,7 +539,6 @@ async function runSend(
         withTitle(
           {
             ok: true,
-            queued,
             offline: false,
             targetLabel: target.label,
             rejectedCount: rejectedReal.length,
@@ -555,7 +550,7 @@ async function runSend(
       )
     }
     return withCount(
-      withTitle({ ok: true, queued, offline: false, targetLabel: target.label }, title, favicon),
+      withTitle({ ok: true, offline: false, targetLabel: target.label }, title, favicon),
     )
   } catch (err) {
     const failure = classifySendFailure(err, session.registration.relayUrl)
@@ -573,7 +568,6 @@ async function runSend(
         withTitle(
           {
             ok: false,
-            queued: false,
             offline: false,
             targetLabel: target.label,
             failure,
@@ -592,11 +586,7 @@ async function runSend(
     // but `failure` now carries WHY it hasn't gone, so no surface may call this
     // "Sent". That distinction is the whole fix.
     return withCount(
-      withTitle(
-        { ok: true, queued: false, offline: true, targetLabel: target.label, failure },
-        title,
-        favicon,
-      ),
+      withTitle({ ok: true, offline: true, targetLabel: target.label, failure }, title, favicon),
     )
   }
 }

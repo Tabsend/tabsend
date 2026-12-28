@@ -5,6 +5,16 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class HistoryPreviewsTest {
+    // Every Play and CI build's version name has a "·", which OkHttp refuses in a header: every
+    // picture request failed on a real phone before it left it.
+    @Test fun theNameSentToSitesIsAValidHeaderForEveryBuild() {
+        for (name in listOf("0.12.0 (Play 42 · abc1234)", "0.12.0 (build 917 · abc1234)", "0.12.0 (build 917)", "0.12.0 (local dev build)")) {
+            val agent = HistoryPreviews.userAgent(name)
+            assertEquals("Tabsend/0.12.0 (+https://tabsend.org)", agent)
+            okhttp3.Headers.headersOf("User-Agent", agent)
+        }
+    }
+
     @Test fun publicHttpsOnly() {
         assertTrue(HistoryPreviews.eligible("https://example.com/article"))
         for (url in listOf("http://example.com", "https://127.0.0.1", "https://[::1]", "https://printer.local", "https://user:pass@example.com", "https://example.com:8443")) {

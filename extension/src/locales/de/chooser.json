@@ -43,7 +43,7 @@
     "message": "⏳ {count} wartend auf {device}"
   },
   "chooser.row.aria": {
-    "message": "{count, plural, one {An {device} senden} other {# Tabs an {device} senden}}{isMain, select, yes {, Hauptgerät} other {}}, {presence}"
+    "message": "{count, plural, one {An {device} senden} other {# Tabs an {device} senden}}{isMain, select, yes {, Hauptgerät} other {}}{hasProblem, select, yes {, {problem}} other {}}"
   },
   "chooser.row.main": {
     "message": "Hauptgerät"
@@ -51,32 +51,11 @@
   "chooser.row.sending": {
     "message": "wird gesendet…"
   },
-  "chooser.row.spoken.offline": {
-    "message": "offline, zuletzt gesehen {ago}"
-  },
-  "chooser.row.spoken.online": {
-    "message": "online"
+  "chooser.row.spoken.notUsed": {
+    "message": "seit 30 Tagen nicht benutzt"
   },
   "chooser.row.spoken.uninstalled": {
     "message": "Tabsend deinstalliert"
-  },
-  "chooser.row.spoken.unknown": {
-    "message": "Status unbekannt, zuletzt gesehen {ago}"
-  },
-  "chooser.row.status.inactive": {
-    "message": "inaktiv"
-  },
-  "chooser.row.status.offline": {
-    "message": "offline · zuletzt {ago}"
-  },
-  "chooser.row.status.online": {
-    "message": "online"
-  },
-  "chooser.row.status.unknown": {
-    "message": "Status unbekannt · zuletzt {ago}"
-  },
-  "chooser.row.status.unknownInactive": {
-    "message": "Status unbekannt · inaktiv"
   },
   "chooser.row.sub": {
     "message": "{kind} · {status}"

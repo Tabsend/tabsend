@@ -1,28 +1,31 @@
 import {
+  appNameOf,
+  browserNameFromLabel,
   detectPlatform,
   deviceNameFromLabel,
   type Endpoint,
   endpointsKnownTo,
+  findReplacedOthers,
   heldTabChoices,
   isPhonePlatform,
   type Platform,
 } from '@tabsend/shared'
 import { getOutbox, listEndpoints } from '../lib/api'
-import { t } from '../lib/i18n'
-import type { ChooserView, DeviceRow, DevicesView, HeldTab } from '../lib/model'
+import type { ChooserView, DeviceRow, DevicesView, HeldTab, Registration } from '../lib/model'
 import { heldTabsOnly, isTargetGone } from '../lib/outbound'
-import { isOpenableWebUrl, isPresenceFresh, isStaleEndpoint } from '../lib/policy'
+import { isOpenableWebUrl, isStaleEndpoint } from '../lib/policy'
 import {
   getCachedEndpoints,
-  getCachedEndpointsAt,
   getOutbound,
   getPrefs,
+  getRegistration,
   getSettings,
   getUnreachableDevices,
+  setRegistration,
 } from '../lib/storage'
-import { agoLine } from '../lib/strings'
 import { groupResetNotice, refreshGroupReset } from './groupreset'
 import { relayHealth } from './health'
+import { keptDeviceIds } from './kept'
 import {
   currentDeviceWatch,
   newDeviceNotices,
@@ -64,6 +67,7 @@ export function fetchEndpoints(): Promise<Endpoint[]> {
       session.registration.deviceToken,
     )
     await recordEndpoints(list, session.registration.endpointId)
+    await adoptOwnLabel(list)
     // A fresh list is the only one that may clear a "not connected" device (P-20).
     await pruneUnreachableWith(list).catch(() => undefined)
     return list
@@ -76,6 +80,24 @@ export function fetchEndpoints(): Promise<Endpoint[]> {
   }
   run.then(clear, clear)
   return run
+}
+
+/**
+ * This browser's registration with the name the list gives it, or null when nothing
+ * changes. A rename made on another device reaches this browser only through the
+ * list; without this, Settings and the sender name on every send kept the old name.
+ */
+export function withOwnLabel(reg: Registration, list: readonly Endpoint[]): Registration | null {
+  const listed = list.find((e) => e.id === reg.endpointId)?.label
+  if (!listed || listed === reg.label) return null
+  return { ...reg, label: listed, browserName: browserNameFromLabel(listed) }
+}
+
+async function adoptOwnLabel(list: readonly Endpoint[]): Promise<void> {
+  // Read again rather than reuse the session's copy: a rename may have landed meanwhile.
+  const reg = await getRegistration()
+  const next = reg ? withOwnLabel(reg, list) : null
+  if (next) await setRegistration(next)
 }
 
 /** True for endpoints that may be shown as send targets (self + console excluded). */
@@ -195,17 +217,8 @@ export async function buildChooserView(opts: { cached?: boolean } = {}): Promise
   })
 
   const now = Date.now()
-  // Read AFTER the fetch above, never alongside it: a successful fetch restamps
-  // the cache, and reading the stamp in the same batch would race it and report
-  // the age of the list we just replaced.
-  //
-  // A failed fetch leaves the stamp where the last successful one put it, so an
-  // outage ages the dots out on its own — no separate "is the relay down"
-  // branch, and no window where the popup shows a live-looking dot it can't
-  // vouch for.
-  const presenceKnown = isPresenceFresh(await getCachedEndpointsAt(), now)
-  // After the fetch for the same reason: a fetch that spots a device must show
-  // its banner in the render it feeds, not one render later.
+  // After the fetch: a fetch that spots a device must show its banner in the
+  // render it feeds, not one render later.
   const newDevices = await newDeviceNotices()
   const review = await reviewNotices()
   const vanished = await vanishedNotices()
@@ -223,7 +236,6 @@ export async function buildChooserView(opts: { cached?: boolean } = {}): Promise
       isPrimary: settings.toolbarClickMode === 'quicksend' && endpoint.id === prefs.primaryTargetId,
       isRecent: recent.has(endpoint.id),
       stale: isStaleEndpoint(endpoint, now),
-      presenceKnown,
       ...(unreachableIds.has(endpoint.id) ? { unreachable: true } : {}),
     })),
     pending: [...pendingCounts].map(([targetEndpointId, count]) => ({ targetEndpointId, count })),
@@ -242,16 +254,6 @@ export async function buildChooserView(opts: { cached?: boolean } = {}): Promise
   // moments later carries the current one.
   if (health) view.relay = health
   return view
-}
-
-function presenceLabel(endpoint: Endpoint, now: number, presenceKnown: boolean): string {
-  // "Last seen" survives an unknown presence — it is a statement about the past
-  // and stays true as the snapshot ages. Only "online" is a claim about NOW.
-  const lastSeen = () => t('presence.lastSeen', { ago: agoLine(endpoint.lastSeenAt, now) })
-  if (!presenceKnown) return lastSeen()
-  if (endpoint.presence === 'online') return t('presence.online')
-  if (isStaleEndpoint(endpoint, now)) return t('presence.inactive')
-  return lastSeen()
 }
 
 /**
@@ -283,7 +285,7 @@ export function deviceChoicesForBrowser(
 
 /**
  * The manage-devices view (dogfood pass-2 #4): EVERY endpoint in the group,
- * including self, with presence and the device tie — plus the distinct existing
+ * including self, with the device tie — plus the distinct existing
  * device names that power the join "which device is this?" select (pass-2 #1).
  * Uses fresh endpoints when reachable, else the cache, so it still renders offline.
  *
@@ -320,18 +322,26 @@ export async function buildDevicesView(opts: { cached?: boolean } = {}): Promise
 
   const selfId = session.registration.endpointId
   const now = Date.now()
-  const presenceKnown = isPresenceFresh(await getCachedEndpointsAt(), now)
+  // "Replaced by Dia 2?" (P-31 item 5): this browser's removed and kept lists.
+  const watch = await currentDeviceWatch()
+  const removed = watch?.selfId === selfId ? (watch.removed ?? []) : []
+  const replaced = new Map(
+    findReplacedOthers(selfId, endpoints, removed, await keptDeviceIds(selfId), now).map(
+      (p) => [p.old.id, p.newer] as const,
+    ),
+  )
   const devices: DeviceRow[] = endpoints.map((endpoint) => {
     const row: DeviceRow = {
       endpointId: endpoint.id,
       label: endpoint.label,
       isSelf: endpoint.id === selfId,
-      online: presenceKnown && endpoint.presence === 'online',
-      presenceKnown,
-      presenceLabel: presenceLabel(endpoint, now, presenceKnown),
+      // A last-seen time is a fact about the past, so this holds for a cached list too.
+      stale: isStaleEndpoint(endpoint, now),
     }
     if (endpoint.deviceName) row.deviceName = endpoint.deviceName
     if (endpoint.uninstalledAt) row.uninstalled = true
+    const newer = replaced.get(endpoint.id)
+    if (newer) row.replacedBy = { name: appNameOf(newer.label), lastSeenAt: endpoint.lastSeenAt }
     return row
   })
 

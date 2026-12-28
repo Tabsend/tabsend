@@ -190,7 +190,7 @@ struct HistoryView: View {
         let direction = direction(item)
         let state = History.state(item)
         let openable = item.payload.flatMap { LinkURLPolicy.openableURL(from: $0.url) }
-        let flagged = direction == .sent && state == .neverArrived
+        let flagged = state == .neverArrived
         let isNew = History.isNew(item, direction: direction) && openable != nil
         // A delivered send says so on its one line; a line of its own is for a send
         // that still has something to tell.
@@ -247,10 +247,10 @@ struct HistoryView: View {
                 .disabled(openable == nil)
             }
 
-            // Only a sent row reports state. A received row arriving is what put it
-            // on the screen, and a transfer between two other devices is not this
-            // phone's to chase. Every state is an icon AND a word, never colour alone.
-            if direction == .sent, !delivered, let line = History.stateLine(item) {
+            // A sent row reports its state. Any row that never arrived says so too,
+            // with Send again, whichever device sent it (owner, 2026-11-13). Every
+            // state is an icon AND a word, never colour alone.
+            if direction == .sent && !delivered || flagged, let line = History.stateLine(item) {
                 HStack(spacing: 6) {
                     Image(systemName: Self.stateSymbol(state))
                         .font(.caption.weight(.bold))

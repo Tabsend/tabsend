@@ -39,7 +39,10 @@ import io.tabsend.app.logic.TextSource
  */
 data class SendOutcome(
     val ok: Boolean,
-    /** Accepted by the relay, but the target is asleep: opens when it wakes. */
+    /**
+     * Accepted by the relay while the target was not online. Never shown: the toast says
+     * "Sent to X" either way (owner ruling 2026-11-12). Only the review ask reads it.
+     */
     val queued: Boolean,
     val targetLabel: String,
     /** Title of the tab this outcome is about, so several sends stay distinct. */
@@ -52,7 +55,7 @@ data class SendOutcome(
      */
     val messageId: String = "",
 ) {
-    fun view(): SendOutcomeView = SendOutcomeView(ok, queued, targetLabel, title, failure)
+    fun view(): SendOutcomeView = SendOutcomeView(ok, targetLabel, title, failure)
 }
 
 /** What one queue flush achieved, so the queue can report on itself. */
@@ -114,6 +117,8 @@ object Sender {
             // A good moment for the review card (P-22): the relay took it and the device is online.
             val clean = outcome.ok && !outcome.queued && outcome.failure == null
             runCatching { Store.get(context).lastSendSucceeded = clean }
+            // "This phone has sent" (P-32): the share sheet and Send again both come through here.
+            runCatching { Store.get(context).noteSent() }
         }
 
     private suspend fun deliver(context: Context, target: Endpoint, payload: SendPayload): SendOutcome =

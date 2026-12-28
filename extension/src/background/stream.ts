@@ -1,6 +1,7 @@
 import type { ServerStreamEvent } from '@tabsend/shared'
 import { fetchEndpoints } from './endpoints'
 import { refreshGroupReset } from './groupreset'
+import { refreshHistory } from './history'
 import { rebuildMenus } from './menus'
 import { deliverPushed } from './receive'
 
@@ -36,10 +37,14 @@ export async function handleStreamEvent(event: ServerStreamEvent): Promise<void>
       // Envelope in hand → sub-second open through the shared idempotent path.
       await deliverPushed([event.message])
       notifyChooser()
+      // The poll alarm no longer refreshes History every 30 s while this socket is up
+      // (scheduler.ts), so the events that change it refresh it.
+      void refreshHistory().catch(() => undefined)
       break
     case 'acked':
       // A target acked one of our sends → the ⏳ pending row drains live [ADR-0010].
       notifyChooser()
+      void refreshHistory().catch(() => undefined)
       break
     case 'presence':
     case 'endpoint_added':
@@ -53,6 +58,8 @@ export async function handleStreamEvent(event: ServerStreamEvent): Promise<void>
       }
       await rebuildMenus()
       notifyChooser()
+      // A device that joined needs its copy of the group key, which History hands out.
+      if (event.type !== 'presence') void refreshHistory().catch(() => undefined)
       break
     case 'group_updated':
       // The group's own state changed (a reset scheduled or stopped, P-18 item 12).

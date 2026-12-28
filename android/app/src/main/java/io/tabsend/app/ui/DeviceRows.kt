@@ -22,8 +22,10 @@ import io.tabsend.app.R
  *
  * A Material 3 two-line list row: a 40dp round `tonal` container holding a filled
  * Material Symbols glyph in `on-tonal`, then the name (Body Large) with an optional
- * "Main" label, over "Kind · status" (Body Medium, muted) with the status word in
- * its own colour. Colour is never the only signal: the status is always a word.
+ * "Main" label, over the kind (Body Medium, muted). A row names a status only when
+ * something is wrong ("Kind · problem", the problem word in its own colour); a healthy
+ * device has none, because the relay cannot know whether a closed device will get a
+ * tab (owner ruling 2026-11-12). Colour is never the only signal: the problem is a word.
  */
 object DeviceRows {
 
@@ -47,16 +49,18 @@ object DeviceRows {
     )
 
     /**
-     * "Kind · status", with only the status word coloured. [kindWord] replaces the kind's own
-     * word where the first part says something else ("This phone · Paused").
+     * The row's second line: the kind alone, or "Kind · problem" with only the problem word
+     * coloured. [kindWord] replaces the kind's own word where the first part says something
+     * else ("This phone", "This phone · Paused"). [status] is null for a healthy device.
      */
     fun detail(
         context: Context,
         kind: String,
-        status: String,
-        @ColorRes statusColor: Int,
+        status: String? = null,
+        @ColorRes statusColor: Int = R.color.ts_phone_muted,
         kindWord: String = kindLabel(context, kind),
     ): CharSequence {
+        if (status == null) return kindWord
         val text = context.getString(R.string.device_detail, kindWord, status)
         val start = text.lastIndexOf(status)
         if (start < 0) return text

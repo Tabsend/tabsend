@@ -35,6 +35,23 @@
         }
       }
     },
+    "A share sheet, simplified, with Tabsend in the row of apps." : {
+      "comment" : "Spoken description of the small drawing of a share sheet on the \"Send from this phone\" screen.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A share sheet, simplified, with Tabsend in the row of apps."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein vereinfachtes Teilen-Menü, mit Tabsend in der Reihe der Apps."
+          }
+        }
+      }
+    },
     "About %@" : {
       "comment" : "Spoken label of the info icon beside a Privacy switch. %@ is the name of the switch.",
       "localizations" : {
@@ -103,6 +120,23 @@
         }
       }
     },
+    "Any app with a Share button can send a link to your devices." : {
+      "comment" : "Line under the title \"Send from this phone\". Share is the system's Share button; use the word iOS shows on it.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Any app with a Share button can send a link to your devices."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jede App mit einer Teilen-Taste kann einen Link an deine Geräte senden."
+          }
+        }
+      }
+    },
     "Camera unavailable.\nAllow camera access in Settings, or paste the setup link instead." : {
       "comment" : "Centered message on the QR scanner when the camera cannot be used. Two lines: the second starts after a line break. Settings is the iOS Settings app. A setup link is the pairing link another device shows.",
       "localizations" : {
@@ -137,6 +171,23 @@
         }
       }
     },
+    "Choose Tabsend in the row of apps. Not there? Swipe the row to the end and tap More." : {
+      "comment" : "Step 2 on the \"Send from this phone\" screen, about the system share sheet. More is the share sheet's own button at the end of the row of apps; use the word iOS shows on it.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose Tabsend in the row of apps. Not there? Swipe the row to the end and tap More."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wähle Tabsend in der Reihe der Apps. Nicht dabei? Wische die Reihe bis zum Ende und tippe auf „Mehr“."
+          }
+        }
+      }
+    },
     "Choose the name your other devices will see." : {
       "comment" : "Line under the title of the Name this phone screen. The name is how this phone appears in the device list on the person's other devices.",
       "localizations" : {
@@ -167,6 +218,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Close"
+          }
+        }
+      }
+    },
+    "Close tip" : {
+      "comment" : "Spoken name of the close button on the tip \"Put Tabsend first\" on the home screen.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Close tip"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tipp schließen"
           }
         }
       }
@@ -358,6 +426,40 @@
         }
       }
     },
+    "Find Share in the app. It's often a square with an arrow pointing up, or in a ··· menu." : {
+      "comment" : "Step 1 on the \"Send from this phone\" screen, Other apps chosen. Describes the system's Share icon; ··· is a menu button, keep the three dots.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Find Share in the app. It's often a square with an arrow pointing up, or in a ··· menu."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suche in der App nach „Teilen“. Oft ist es ein Quadrat mit einem Pfeil nach oben oder es steckt in einem ···-Menü."
+          }
+        }
+      }
+    },
+    "Got it" : {
+      "comment" : "Button on the tip \"Put Tabsend first\" on the home screen. Closes the tip for good.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Got it"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verstanden"
+          }
+        }
+      }
+    },
     "Help Tabsend" : {
       "comment" : "Settings, heading of the section with Share, Rate and feedback rows.",
       "localizations" : {
@@ -426,6 +528,57 @@
         }
       }
     },
+    "How to send from this phone" : {
+      "comment" : "Row in Settings that opens the screen \"Send from this phone\".",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "How to send from this phone"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "So sendest du von diesem Smartphone"
+          }
+        }
+      }
+    },
+    "In Chrome, tap Share next to the address at the top. If you don't see it, tap ··· and then Share." : {
+      "comment" : "Step 1 on the \"Send from this phone\" screen, Chrome chosen. Share is the word Chrome shows on its button; ··· is Chrome's menu button, keep the three dots.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In Chrome, tap Share next to the address at the top. If you don't see it, tap ··· and then Share."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tippe in Chrome oben neben der Adresse auf „Teilen“. Siehst du es nicht, tippe auf ··· und dann auf „Teilen“."
+          }
+        }
+      }
+    },
+    "In Safari, tap the Share button. If you don't see it, tap ··· first." : {
+      "comment" : "Step 1 on the \"Send from this phone\" screen, Safari chosen. Share is Safari's Share button; ··· is Safari's More button, keep the three dots.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In Safari, tap the Share button. If you don't see it, tap ··· first."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tippe in Safari auf die Teilen-Taste. Siehst du sie nicht, tippe zuerst auf ···."
+          }
+        }
+      }
+    },
     "In a browser, or on a phone that's already paired, open Tabsend and show a code." : {
       "comment" : "Step 1 in the \"How pairing works\" sheet on the first-run screen. \"A code\" is the pairing code (a QR code with a setup link) that Tabsend shows when you add a device.",
       "localizations" : {
@@ -439,6 +592,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "In a browser, or on a phone that's already paired, open Tabsend and show a code."
+          }
+        }
+      }
+    },
+    "In any app, tap Share and choose Tabsend. Tap to see how." : {
+      "comment" : "Text of the one reminder under \"Send links from this phone\". Share is the system's Share button; use the word iOS shows on it. \"Tap to see how\" means tapping this notification.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In any app, tap Share and choose Tabsend. Tap to see how."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tippe in einer beliebigen App auf „Teilen“ und wähle Tabsend. Tippe hier, um zu sehen, wie es geht."
+          }
+        }
+      }
+    },
+    "In the share sheet, swipe the row of apps to the end and tap More. Tap Edit, then add Tabsend to Favorites." : {
+      "comment" : "Text of the tip \"Put Tabsend first\" on the home screen. More, Edit and Favorites are the share sheet's own words on iOS; use the words iOS shows.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In the share sheet, swipe the row of apps to the end and tap More. Tap Edit, then add Tabsend to Favorites."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wische im Teilen-Menü die Reihe der Apps bis zum Ende und tippe auf „Mehr“. Tippe auf „Bearbeiten“ und füge Tabsend zu den Favoriten hinzu."
           }
         }
       }
@@ -473,6 +660,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Joining the account %@"
+          }
+        }
+      }
+    },
+    "Keep" : {
+      "comment" : "Small button under a device in the device list, beside Remove, on the line \"Replaced by Dia 2? Not online since Nov 5.\". Keeps the old device and hides the line on this phone. One short word.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Behalten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keep"
+          }
+        }
+      }
+    },
+    "Keep %@" : {
+      "comment" : "Spoken name of the Keep button under a device that a newer one with the same name may have replaced. Keeps it and hides the question on this phone. %@ is the old device's name.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ behalten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keep %@"
           }
         }
       }
@@ -558,6 +779,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Manage account"
+          }
+        }
+      }
+    },
+    "More" : {
+      "comment" : "Label under the last icon in the drawn share sheet on the \"Send from this phone\" screen: the share sheet's own More button. Use the word iOS shows there.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "More"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mehr"
           }
         }
       }
@@ -698,6 +936,23 @@
         }
       }
     },
+    "Not now" : {
+      "comment" : "Second button on the \"Send from this phone\" screen. Closes it.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not now"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht jetzt"
+          }
+        }
+      }
+    },
     "Nothing here yet. Tabs you send and tabs that arrive both show up on this screen, so a swiped notification or a closed tab doesn't lose one." : {
       "comment" : "Message on the empty History screen. Explains what will appear here.",
       "localizations" : {
@@ -745,6 +1000,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Only get tabs when Tabsend is open"
+          }
+        }
+      }
+    },
+    "Other apps" : {
+      "comment" : "Third choice of the switch beside Safari and Chrome on the \"Send from this phone\" screen: any other app with a Share button. Short, it shares the width with two others.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Other apps"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Andere Apps"
           }
         }
       }
@@ -817,6 +1089,23 @@
         }
       }
     },
+    "Pick the device to send to." : {
+      "comment" : "Step 3 on the \"Send from this phone\" screen.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pick the device to send to."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wähle das Gerät, an das du senden willst."
+          }
+        }
+      }
+    },
     "Pictures load directly from each website, so those sites can see this phone's internet address and when it asked." : {
       "comment" : "Info sheet for the switch \"Don't load website images\", first paragraph.",
       "localizations" : {
@@ -847,6 +1136,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Privacy"
+          }
+        }
+      }
+    },
+    "Put Tabsend first" : {
+      "comment" : "Title of a one-time tip on the home screen, after the first send: how to move Tabsend to the front of the share sheet's row of apps.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Put Tabsend first"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tabsend nach vorne holen"
           }
         }
       }
@@ -1140,6 +1446,57 @@
         }
       }
     },
+    "Send from this phone" : {
+      "comment" : "Title of the screen that shows how to send a link from this phone, shown once after pairing and again from Settings. Short.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Send from this phone"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Von diesem Smartphone senden"
+          }
+        }
+      }
+    },
+    "Send link to" : {
+      "comment" : "Title of the list of devices that opens after Paste on the home screen. Each choice below it is a device name.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Send link to"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Link senden an"
+          }
+        }
+      }
+    },
+    "Send links from this phone" : {
+      "comment" : "Title of the one reminder, 3 days after pairing, when this phone has never sent a link. Tapping it opens the screen that shows how to send.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Send links from this phone"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Links von diesem Smartphone senden"
+          }
+        }
+      }
+    },
     "Send links to this phone" : {
       "comment" : "Headline of the card on the first-run screen, in large type. May wrap onto two lines.",
       "localizations" : {
@@ -1242,6 +1599,40 @@
         }
       }
     },
+    "Show me how" : {
+      "comment" : "Link at the end of the line \"To send a link, tap Share in any app and choose Tabsend.\" on the home screen. Opens the screen that shows how to send.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show me how"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zeig mir, wie"
+          }
+        }
+      }
+    },
+    "Shows how to send a link from this phone." : {
+      "comment" : "Spoken hint on the line \"To send a link, tap Share in any app and choose Tabsend. Show me how\" on the home screen.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shows how to send a link from this phone."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zeigt, wie du von diesem Smartphone einen Link sendest."
+          }
+        }
+      }
+    },
     "Something not working? Tell me" : {
       "comment" : "Settings row under Help Tabsend. Opens an email to the maker. \"Me\" is the person who built Tabsend.",
       "localizations" : {
@@ -1340,6 +1731,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tabsend only opens HTTP and HTTPS links."
+          }
+        }
+      }
+    },
+    "Tap Paste to send it to a device." : {
+      "comment" : "Second line of the row \"You copied a link\" on the home screen. Paste is Apple's own button beside it, whose word Tabsend cannot change: use the word iOS shows on it (German: Einsetzen).",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tap Paste to send it to a device."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tippe auf „Einsetzen“, um ihn an ein Gerät zu senden."
           }
         }
       }
@@ -1514,6 +1922,23 @@
         }
       }
     },
+    "To send a link, tap %@ Share in any app and choose Tabsend." : {
+      "comment" : "Muted line under the device list on the home screen, always there while there is a device to send to. %@ is the Share icon (a square with an arrow up), placed right before the word Share; use the word iOS shows on that button.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "To send a link, tap %@ Share in any app and choose Tabsend."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Um einen Link zu senden, tippe in einer beliebigen App auf %1$@ Teilen und wähle Tabsend."
+          }
+        }
+      }
+    },
     "Today" : {
       "comment" : "Heading above History rows from today. One word.",
       "localizations" : {
@@ -1527,6 +1952,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Today"
+          }
+        }
+      }
+    },
+    "Try it now" : {
+      "comment" : "Main button on the \"Send from this phone\" screen. Opens a test page on tabsend.org in the phone's browser, to send it to a device.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Try it now"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jetzt ausprobieren"
           }
         }
       }
@@ -1650,6 +2092,40 @@
         }
       }
     },
+    "What you copied isn't a link." : {
+      "comment" : "Banner on the home screen after Paste, when what is on the clipboard is not a web link.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What you copied isn't a link."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Was du kopiert hast, ist kein Link."
+          }
+        }
+      }
+    },
+    "Where you're sending from" : {
+      "comment" : "Spoken name of the switch with Safari, Chrome and Other apps on the \"Send from this phone\" screen. Not shown.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Where you're sending from"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Von wo du sendest"
+          }
+        }
+      }
+    },
     "Yesterday" : {
       "comment" : "Heading above History rows from yesterday. One word.",
       "localizations" : {
@@ -1684,6 +2160,23 @@
         }
       }
     },
+    "You copied a link" : {
+      "comment" : "Title of the row under the device list on the home screen while a web link is on the clipboard. Beside it is Apple's Paste button.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You copied a link"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du hast einen Link kopiert"
+          }
+        }
+      }
+    },
     "Your devices" : {
       "comment" : "Heading of the home-screen section that lists the devices in the group.",
       "localizations" : {
@@ -1701,6 +2194,23 @@
         }
       }
     },
+    "Your devices can show up here too, for one tap." : {
+      "comment" : "Small line in the drawn share sheet on the \"Send from this phone\" screen, under the row of people, where the user's own devices can appear.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your devices can show up here too, for one tap."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hier können auch deine Geräte erscheinen. Dann reicht ein Tippen."
+          }
+        }
+      }
+    },
     "Your relay is older than group history, so it keeps no record of what was sent. Sending and receiving work normally. Update the relay to see this screen fill in." : {
       "comment" : "Message on the empty History screen when the relay (the server that passes tabs between devices) is too old to keep a history. Nothing is wrong with the phone.",
       "localizations" : {
@@ -1714,6 +2224,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Your relay is older than group history, so it keeps no record of what was sent. Sending and receiving work normally. Update the relay to see this screen fill in."
+          }
+        }
+      }
+    },
+    "https://tabsend.org/try?from=app" : {
+      "comment" : "Web address \"Try it now\" opens on the \"Send from this phone\" screen: a page to practise a send on. A translation points at that language's page (German: https://tabsend.org/de/try?from=app). Keep ?from=app (it is counted).",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "https://tabsend.org/de/try?from=app"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "https://tabsend.org/try?from=app"
           }
         }
       }

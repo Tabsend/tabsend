@@ -24,14 +24,11 @@
   "devices.kind.phone": {
     "message": "Smartphone"
   },
-  "devices.lastSeen.ago": {
-    "message": "zuletzt online: {ago}"
-  },
-  "devices.lastSeen.online": {
-    "message": "jetzt online"
-  },
   "devices.replace.body": {
     "message": "„{old}“ war seit {date} nicht mehr online. Wenn Tabsend hier neu eingerichtet wurde, ersetze es, damit diese Web-Konsole seinen Platz einnimmt."
+  },
+  "devices.replace.bodyRecent": {
+    "message": "„{old}“ ging kurz vor der Einrichtung dieser Web-Konsole offline. Wenn Tabsend hier neu eingerichtet wurde, ersetze es, damit diese Web-Konsole seinen Platz einnimmt."
   },
   "devices.replace.confirm": {
     "message": "{app} ersetzen"
@@ -44,6 +41,12 @@
   },
   "devices.replace.title": {
     "message": "Ersetzt diese Web-Konsole {app}?"
+  },
+  "devices.replaced.keep": {
+    "message": "Behalten"
+  },
+  "devices.replaced.line": {
+    "message": "Ersetzt durch {new}? Nicht online seit {date}."
   },
   "devices.reset.body": {
     "message": "Beantragt auf deiner Kontoseite am {requestedDate}. Am {resetsDate} um {resetsTime} Uhr werden alle Geräte entfernt, auch dieses. Falls du das nicht warst, stoppe das Zurücksetzen jetzt und ändere dann dein E-Mail-Passwort."
@@ -66,8 +69,8 @@
   "devices.tag.console": {
     "message": "Web-Konsole"
   },
-  "devices.tag.inactive": {
-    "message": "inaktiv"
+  "devices.tag.notUsed": {
+    "message": "Seit 30 Tagen nicht benutzt"
   },
   "devices.tag.self": {
     "message": "diese Web-Konsole"

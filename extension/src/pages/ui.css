@@ -372,23 +372,13 @@
     line-height: 1.5;
   }
 
-  /* Presence dot for the device list, whose rows carry no device kind. */
+  /* The device list's marker slot: empty, except red for an uninstalled phone.
+     No row shows another device's presence (owner ruling 2026-11-12). */
   .dot {
     width: 9px;
     height: 9px;
     border-radius: 50%;
     flex: none;
-  }
-  .dot.online {
-    background: var(--success);
-  }
-  .dot.offline {
-    background: transparent;
-    border: 1.5px solid var(--muted);
-  }
-  .dot.unknown {
-    background: transparent;
-    border: 1.5px dotted var(--muted);
   }
   .dot.broken {
     background: var(--danger);
@@ -426,6 +416,12 @@
   .dev-sub.broken {
     color: var(--danger);
     font-weight: 600;
+  }
+  /* "Replaced by Dia 2?" under an old entry's name (P-31 item 5): quiet, like the sub line. */
+  .dev-replaced-actions {
+    display: flex;
+    gap: 14px;
+    font-size: 13px;
   }
   .dev-actions {
     display: flex;

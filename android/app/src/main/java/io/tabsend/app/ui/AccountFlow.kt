@@ -33,7 +33,7 @@ import io.tabsend.app.store.Store
  * `JoinView`, `NamePhoneView`, `SettingsView` and `AppModel`; the words are the same.
  *
  * Which of it shows is one rule, [AccountSetup.allowsAccountSetup] (in the Play build, Google's
- * answer from [PlayLinkOut]), and what the relay says about the plan ([GroupService]). The
+ * answer from [AccountLinkOut]), and what the relay says about the plan ([GroupService]). The
  * trial line, the trial-ended card and the notice read the relay's words only: nothing is
  * guessed from a date or a tap.
  */
@@ -50,13 +50,14 @@ class AccountFlow(
     private val render: () -> Unit,
 ) {
     /**
-     * Google's link-out for the Play build (null in a debug build, which opens the pages
-     * itself). The door shows when Google says the link-out is available; the sign-up and
-     * account pages open through Google's call, which hands back the token the account site
-     * reports a purchase with.
+     * The store build's way to the account site (null in a debug build, which opens the pages
+     * itself). In the Play build the door shows when Google says the link-out is available, and
+     * the sign-up and account pages open through Google's call, which hands back the token the
+     * account site reports a purchase with. In the F-Droid build the door always shows and the
+     * pages open as they are. See [AccountLinkOut].
      */
-    private val linkOut: PlayLinkOut? =
-        if (BuildConfig.DEBUG) null else PlayLinkOut(activity) { if (!activity.isFinishing) render() }
+    private val linkOut: AccountLinkOut? =
+        if (BuildConfig.DEBUG) null else createLinkOut(activity) { if (!activity.isFinishing) render() }
 
     /**
      * Debug builds only: act as the Play build where Google says yes (true) or no (false), to
@@ -117,7 +118,7 @@ class AccountFlow(
         model.onChange = null
     }
 
-    /** The screen is going away: let go of the connection to Google Play. */
+    /** The screen is going away: let go of the connection to Google Play (the F-Droid build holds none). */
     fun close() {
         linkOut?.close()
     }
@@ -154,7 +155,7 @@ class AccountFlow(
                 // someone else's email, would put this phone in a stranger's group (review AL1).
                 // The phone's number goes with the token: a link another phone asked for is refused (AL1).
                 val now = System.currentTimeMillis()
-                val number = store.livePhoneNumber(now)
+                val number = store.liveLinkNonce(now)
                 if (!store.isRegistered) {
                     if (number != null && AccountSetup.isPending(store.accountStartedAt, now)) {
                         model.redeem(link.token, number)
@@ -167,7 +168,7 @@ class AccountFlow(
             is AccountLink.SignIn -> {
                 // Only a phone that asked for a sign-in link has a number to show with it; a link that
                 // arrives cold, forwarded from someone else's email, is turned away here (AL3).
-                val number = store.livePhoneNumber()
+                val number = store.liveLinkNonce()
                 val page = number?.let { AccountLink.signInPage(link, it, AccountSite.base) }
                 if (page != null) openUrl(page) else tellOtherPhone()
                 true
@@ -206,7 +207,7 @@ class AccountFlow(
     fun pairingDone() {
         model.arrival = null
         store.accountStartedAt = null
-        store.forgetPhoneNumber()
+        store.forgetLinkNonce()
     }
 
     // --- first screen and "Name this phone" -------------------------------------
@@ -284,7 +285,7 @@ class AccountFlow(
      */
     private fun openSheet(page: AccountSetup.Page, then: () -> Unit = {}) {
         // Every sheet carries this phone's number: the sign-in page it can lead to asks for a link in its name.
-        val url = AccountSetup.url(page, AccountSite.base, store.phoneNumber())
+        val url = AccountSetup.url(page, AccountSite.base, store.linkNonce())
         val linkOut = linkOut
         if (linkOut == null || page == AccountSetup.Page.DELETE) {
             openUrl(url)

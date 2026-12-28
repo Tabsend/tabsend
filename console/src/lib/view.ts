@@ -1,8 +1,8 @@
-import { type Endpoint, isHomeNetworkRelay } from '@tabsend/shared'
+import { appNameOf, type Endpoint, isHomeNetworkRelay } from '@tabsend/shared'
 import { type DeliveryState, deliveryState } from './history'
 import { getLocale, t } from './i18n'
 import type { ConsoleSession, DeviceRow, HistoryEntry } from './model'
-import { isStaleEndpoint, relativeTime } from './time'
+import { isStaleEndpoint, monthDay } from './time'
 
 /**
  * Pure view projections shared by the UI and the tests. No DOM here.
@@ -77,30 +77,40 @@ export function connectionTitle(conn: string, relayUrl: string): string {
   return t('connection.offline.title', { relayUrl })
 }
 
-/** Build the device-management rows: presence, stale marking, self/console flags. */
+/**
+ * Build the device-management rows: stale marking, self/console flags. No presence:
+ * the relay cannot know whether a closed phone will get a tab (owner ruling 2026-11-12).
+ * A last-seen time is a fact about the past, so `stale` holds for a cached list too.
+ */
 export function toDeviceRows(
   endpoints: Endpoint[],
   session: ConsoleSession | null,
   now: number = Date.now(),
-  presenceKnown = true,
+  replacedBy: ReadonlyMap<string, Endpoint> = new Map(),
 ): DeviceRow[] {
   const selfId = session?.endpointId
   return endpoints.map((endpoint) => {
-    const stale = isStaleEndpoint(endpoint, now)
-    return {
+    const row: DeviceRow = {
       endpoint,
       isSelf: endpoint.id === selfId,
       isConsole: endpoint.kind === 'console',
-      stale,
-      presenceKnown,
-      presence: endpoint.presence,
-      // "Last seen" is a statement about the past and survives an unreachable
-      // relay; "online now" is a claim about this instant and does not.
-      lastSeenLabel:
-        presenceKnown && endpoint.presence === 'online'
-          ? t('devices.lastSeen.online')
-          : t('devices.lastSeen.ago', { ago: relativeTime(endpoint.lastSeenAt, now) }),
+      stale: isStaleEndpoint(endpoint, now),
     }
+    const newer = endpoint.id === selfId ? undefined : replacedBy.get(endpoint.id)
+    if (newer) row.replacedBy = newer
+    return row
+  })
+}
+
+/**
+ * "Replaced by Dia 2? Not online since October 30." on an old entry's row (PLANS.md
+ * P-31 item 5), or '' for none.
+ */
+export function replacedLine(row: DeviceRow): string {
+  if (row.isSelf || !row.replacedBy) return ''
+  return t('devices.replaced.line', {
+    new: appNameOf(row.replacedBy.label),
+    date: monthDay(row.endpoint.lastSeenAt),
   })
 }
 

@@ -128,7 +128,7 @@ translating catalogs only. English is the one shipped language. The shared rules
 |---|---|
 | `App/Sources/Localizable.xcstrings` | the app's screens, dialogs and notifications |
 | `App/ShareExtension/Localizable.xcstrings` | the share sheet and its toast |
-| `App/Shared/Shared.xcstrings` (table `Shared`) | text in code both of them compile: device kinds, "Online", "Main" |
+| `App/Shared/Shared.xcstrings` (table `Shared`) | text in code both of them compile: device kinds, "Uninstalled", "Main" |
 | `TabsendKit/Sources/TabsendKit/Resources/Localizable.xcstrings` | sentences built from names, counts, times and relay errors, and the notification text |
 | `App/Sources/InfoPlist.xcstrings`, `App/ShareExtension/InfoPlist.xcstrings` | the app name and the camera prompt |
 

@@ -61,7 +61,7 @@ const state: StateView = {
 }
 
 function row(endpointId: string, label: string, isSelf = false): DeviceRow {
-  return { endpointId, label, isSelf, online: true, presenceKnown: true, presenceLabel: 'online' }
+  return { endpointId, label, isSelf, stale: false }
 }
 function notice(id: string, label: string): NewDeviceNotice {
   return { id, label, createdAt: '2026-10-20T00:00:00.000Z' as IsoTimestamp }
@@ -438,6 +438,7 @@ describe('first run, manage screen: "Is this browser replacing Dia?" (P-31 item 
     label: 'Dia · MacBook Pro M1 Pro',
     appName: 'Dia',
     lastSeenAt: '2026-10-30T08:00:00.000Z',
+    recent: false,
   }
 
   async function pairAndPickDevice(): Promise<void> {
@@ -472,6 +473,18 @@ describe('first run, manage screen: "Is this browser replacing Dia?" (P-31 item 
     expect(page.byId('replace-body').textContent).toContain('“Dia · MacBook Pro M1 Pro”')
     expect(page.byId('replace-body').textContent).toContain('October 30')
     expect(page.byId('replace-confirm').textContent).toBe('Replace Dia')
+  })
+
+  it('says "went offline shortly before" for a quick reinstall, with no date', async () => {
+    offer = { ...dia, lastSeenAt: '2026-11-12T09:58:00.000Z', recent: true }
+    await pairAndPickDevice()
+    await vi.waitFor(() =>
+      expect(page.byId('replace-offer').classList.contains('visible')).toBe(true),
+    )
+    expect(page.byId('replace-body').textContent).toBe(
+      '“Dia · MacBook Pro M1 Pro” went offline shortly before this browser was set up. If Tabsend was reinstalled here, replace it so links come to this browser.',
+    )
+    expect(page.byId('replace-body').textContent).not.toContain('hasn')
   })
 
   it('Replace sends only the replace request for that entry, and answers no device', async () => {

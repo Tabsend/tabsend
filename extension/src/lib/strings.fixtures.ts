@@ -112,17 +112,9 @@ export function collectStrings(): Record<string, string> {
 
   // --- feedbackCopy
   for (const label of ['Pixel 9', 'Arc · Mac mini']) {
-    put(`feedbackCopy.sentOnline/${label}`, s.feedbackCopy.sentOnline(label))
-    put(`feedbackCopy.sentOffline/${label}`, s.feedbackCopy.sentOffline(label))
+    put(`feedbackCopy.sent/${label}`, s.feedbackCopy.sent(label))
   }
-  for (const n of [2, 3, 12]) put(`feedbackCopy.sentMultiAll/${n}`, s.feedbackCopy.sentMultiAll(n))
-  for (const [n, off] of [
-    [2, 1],
-    [5, 5],
-    [12, 3],
-  ] as const) {
-    put(`feedbackCopy.sentMultiSome/${n}/${off}`, s.feedbackCopy.sentMultiSome(n, off))
-  }
+  for (const n of [2, 3, 12]) put(`feedbackCopy.sentMulti/${n}`, s.feedbackCopy.sentMulti(n))
   put('feedbackCopy.sourceOffline', s.feedbackCopy.sourceOffline())
   put('feedbackCopy.noDevices', s.feedbackCopy.noDevices())
   put('feedbackCopy.hardError', s.feedbackCopy.hardError())
@@ -303,21 +295,18 @@ export function collectStrings(): Record<string, string> {
   // --- delivery feedback: the toolbar line and the banner, over every shape of result
   const results: Record<string, Parameters<typeof s.sendBanner>[0]> = {}
   for (const ok of [true, false]) {
-    for (const queued of [false, true]) {
-      for (const offline of [false, true]) {
-        for (const count of [undefined, 1, 4]) {
-          for (const targetLabel of [undefined, 'Pixel 9']) {
-            for (const title of [undefined, 'A page']) {
-              results[
-                `ok${ok}/queued${queued}/offline${offline}/n${count ?? 'x'}/${targetLabel ?? 'nolabel'}/${title ? 'title' : 'notitle'}`
-              ] = {
-                ok,
-                queued,
-                offline,
-                ...(targetLabel ? { targetLabel } : {}),
-                ...(title ? { title, favicon: 'https://example.com/f.ico' } : {}),
-                ...(count ? { count } : {}),
-              }
+    for (const offline of [false, true]) {
+      for (const count of [undefined, 1, 4]) {
+        for (const targetLabel of [undefined, 'Pixel 9']) {
+          for (const title of [undefined, 'A page']) {
+            results[
+              `ok${ok}/offline${offline}/n${count ?? 'x'}/${targetLabel ?? 'nolabel'}/${title ? 'title' : 'notitle'}`
+            ] = {
+              ok,
+              offline,
+              ...(targetLabel ? { targetLabel } : {}),
+              ...(title ? { title, favicon: 'https://example.com/f.ico' } : {}),
+              ...(count ? { count } : {}),
             }
           }
         }
@@ -339,7 +328,6 @@ export function collectStrings(): Record<string, string> {
       for (const targetLabel of [undefined, 'Pixel 9']) {
         const base = {
           ok: false,
-          queued: false,
           offline: false,
           failure,
           count,
@@ -353,10 +341,7 @@ export function collectStrings(): Record<string, string> {
     }
   }
   for (const { name, failure } of failures().filter((f) => f.name.startsWith('relay-error'))) {
-    put(
-      `sendBanner/failure/${name}`,
-      s.sendBanner({ ok: false, queued: false, offline: false, failure }),
-    )
+    put(`sendBanner/failure/${name}`, s.sendBanner({ ok: false, offline: false, failure }))
   }
   // A partial batch: some delivered, the rest refused, with and without a cap.
   for (const failure of [
@@ -373,7 +358,6 @@ export function collectStrings(): Record<string, string> {
     ] as const) {
       const base = {
         ok: true,
-        queued: false,
         offline: false,
         targetLabel: 'Pixel 9',
         title: 'A page',

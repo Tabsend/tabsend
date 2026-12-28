@@ -210,7 +210,6 @@ describe('the in-page banner (SECURITY_REVIEW L8)', () => {
     const relayUrl = 'https://relay.home.example:8443'
     const held = sendBanner({
       ok: true,
-      queued: false,
       offline: true,
       targetLabel: 'Pixel 8',
       title: 'A story',

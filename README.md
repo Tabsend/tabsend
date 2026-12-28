@@ -2,8 +2,9 @@
 
 **Move one browser tab, on demand, to a specific other browser or device.** That's it. The tab will open on the target within about a second when it's awake, and queued to open when it wakes if it isn't.
 
-**Current release: v0.12.0** ([v0.12.0 on GitHub](https://github.com/Tabsend/tabsend/tree/v0.12.0)). Tabsend is pre-1.0 software intended for self-hosting and
-dogfooding; the platform-specific evidence and limitations are recorded under [Status](#status).
+**Current release: v0.12.2** ([v0.12.2 on GitHub](https://github.com/Tabsend/tabsend/tree/v0.12.2)). It adds a Google-free build of the Android app for F-Droid (not listed there yet); the latest browser downloads are on [v0.12.0](https://github.com/Tabsend/tabsend/releases/tag/v0.12.0). Tabsend is pre-1.0 and in public beta: every client is in its public store ([Get it](#get-it)),
+with little real-world testing so far. The platform-specific evidence and limitations are
+recorded under [Status](#status).
 
 Every link is **end-to-end encrypted** (libsodium `crypto_box`, X25519 + XSalsa20-Poly1305).
 The relay stores and forwards ciphertext only and never sees a URL. It does keep the list of
@@ -20,6 +21,18 @@ devices. That lets you start from a phone without touching a browser (ADR-0023).
 phrase and no backup credential — if you lose every device at once, preserve the old state,
 start the relay with a new empty database, and pair again. Follow the recoverable
 [starting-over procedure](docs/DEPLOY.md#starting-over-after-losing-every-device) (ADR-0021).
+
+## Get it
+
+| Platform | Install |
+|---|---|
+| Chrome and other Chromium browsers | [Chrome Web Store](https://chromewebstore.google.com/detail/tabsend/afaehfbchakgclljojmdajaloongeebh) |
+| Firefox | [Firefox Add-ons](https://addons.mozilla.org/en-US/firefox/addon/tabsend/) |
+| Android | [Google Play](https://play.google.com/store/apps/details?id=io.tabsend.app) |
+| iPhone | [App Store](https://apps.apple.com/us/app/tabsend-send-links/id6830255796) ($2.99, one-time) |
+
+Run your own relay for free ([Self-hosting](#self-hosting)), or use the hosted relay at
+[tabsend.org](https://tabsend.org) (paid plan with a free trial).
 
 ## How it works
 
@@ -48,7 +61,7 @@ product and the decision log (ADRs).
 | `server/` | The **relay**: durable queue, VAPID Web Push wake, v1 REST + WebSocket API. SQLite or Postgres. Stores ciphertext only. |
 | `extension/` | The MV3 browser extension — Chrome (Push + offscreen-doc WS) and a Firefox port (event-page WS). |
 | `android/` | The Android app — OS share-target send + WebSocket/poll receive, with optional Google push through the wake-up forwarder (ADR-0034; off in every build so far) (Kotlin, builds from the CLI). |
-| `ios/` | The native iOS app + share extension and the `TabsendKit` Swift package. v0.6 simulator and automated evidence exist; physical-device qualification is still required. |
+| `ios/` | The native iOS app + share extension and the `TabsendKit` Swift package. Public on the App Store. Physical-device checks are tracked in `docs/IOS_TEST_MATRIX.md`. |
 | `console/` | The optional web console — a `kind:'console'` endpoint for device management + decrypted E2E history. |
 | `e2e/` | End-to-end reliability tests (bundled Chromium + a real-branded-Chrome + real FCM push suite). |
 | `docs/` | PRD, decisions (ADRs), interaction flows, deploy guide, per-chunk build reports. |
@@ -105,8 +118,8 @@ home. If not, tell them about the limit above first. The full table is at the to
 To run the relay on your own VPS or LAN (HTTPS, Tailscale, Docker, route limitations,
 backups), see **[`docs/DEPLOY.md`](docs/DEPLOY.md)**. A LAN-addressed endpoint works only
 while it can reach that LAN; a Tailscale-addressed endpoint needs Tailscale. The saved
-route can be changed later without re-pairing in the extension and Android app. The iOS core
-implements the verified address change, but the preview app does not expose that control yet.
+route can be changed later without re-pairing in the extension, the Android app and the iOS
+app (Settings).
 Automatic LAN/Tailscale failover is not implemented. A CA-trusted domain is the one-route
 option that roams cleanly.
 
@@ -120,10 +133,10 @@ which Docker commands would destroy the pairings and the certificate every phone
 | Component | State | Notes |
 |---|---|---|
 | Relay (`server/`) | **Working** | Durable queue, Web Push, WS, TTL sweeper; SQLite + Postgres; rate limiting, body caps, dead-subscription pruning (Chunk 6b). |
-| Chrome / Chromium extension | **Working** *(Chrome Web Store, unlisted)* | Full send/receive/chooser/onboarding, group history, arrival badge and arrival notification (on by default); `pnpm e2e` + `pnpm e2e:push` green. |
-| Firefox extension | **Working** *(manual verify; v0.10.0 approved on addons.mozilla.org)* | Builds; `web-ext lint` clean. Runtime not machine-verified (Playwright can't load extensions into Firefox) — verify once with `web-ext run`. |
-| Android app | **Working** *(Google Play closed testing)* | Builds an installable APK; libsodium interop vector green (BC-backed crypto, Chunk 6b). Device verification is a manual dogfood step. |
-| iOS app | **Engineering preview** *(TestFlight)* | App, share extension, notification extension and core tests exist. End-to-end behavior is verified in the Simulator; physical-device, signing, background-delivery and distribution qualification remain open. |
+| Chrome / Chromium extension | **Working** *(Chrome Web Store, public)* | Full send/receive/chooser/onboarding, group history, arrival badge and arrival notification (on by default); `pnpm e2e` + `pnpm e2e:push` green. |
+| Firefox extension | **Working** *(Firefox Add-ons, public; manual verify)* | Builds; `web-ext lint` clean. Runtime not machine-verified (Playwright can't load extensions into Firefox) — verify once with `web-ext run`. |
+| Android app | **Working** *(Google Play, public)* | Builds an installable APK; libsodium interop vector green (BC-backed crypto, Chunk 6b). Device verification is a manual dogfood step. |
+| iOS app | **Beta** *(App Store, public)* | App, share extension, notification extension and core tests exist. Signed and distributed through the App Store. End-to-end behavior is verified in the Simulator; physical-device qualification and background delivery remain open. |
 | Web console | **Working** | Pairs in, manages devices, renders decrypted history; controller tests cover group history (the live end-to-end test predates it). |
 
 ## License

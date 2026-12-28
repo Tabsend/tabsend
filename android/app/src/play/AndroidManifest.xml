@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What only the Google Play build carries: Firebase Messaging's wake-up service [P-11].
+     The F-Droid build has no Google library, so none of this exists there (PLANS.md P-37). -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <application>
+
+        <!--
+          Firebase Messaging must not set itself up [2026-10-02, SECURITY_REVIEW G3]. With
+          automatic set-up on (its default), the library registers this install with Google
+          the moment Firebase starts and refreshes that weekly, whatever the user chose.
+          The app starts Firebase only to enrol, and asks for the token itself.
+        -->
+        <meta-data
+            android:name="firebase_messaging_auto_init_enabled"
+            android:value="false" />
+
+        <!--
+          Google push [P-11]. Present in every Play build; it only ever receives anything when
+          this build carries Firebase values, the phone has Play Services, and the user has
+          instant delivery on without refusing Google. The payload is a content-free marker
+          and is never read: a wake triggers the same idempotent drain the WebSocket does.
+        -->
+        <service
+            android:name=".push.WakeMessagingService"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.google.firebase.MESSAGING_EVENT" />
+            </intent-filter>
+        </service>
+
+    </application>
+</manifest>

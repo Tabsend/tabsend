@@ -14,6 +14,7 @@ import {
   hostOf,
   introCopy,
   projectLinks,
+  replacedLine,
   resolveEntryLabel,
   sealedRowNote,
   sealedRowTitle,
@@ -240,7 +241,14 @@ function renderNewDevices(controller: Controller): HTMLElement {
           el(
             'p',
             { class: 'new-device-body' },
-            t('devices.replace.body', { old: replace.label, date: monthDay(replace.lastSeenAt) }),
+            // Seen within the last day: offered only for the name clash (a quick
+            // reinstall), so "since <today>" would read oddly.
+            replace.recent
+              ? t('devices.replace.bodyRecent', { old: replace.label })
+              : t('devices.replace.body', {
+                  old: replace.label,
+                  date: monthDay(replace.lastSeenAt),
+                }),
           ),
           el(
             'div',
@@ -373,20 +381,18 @@ function renderTabBody(
 
 function renderDevices(controller: Controller, dialog: { set(d: Dialog): void }): HTMLElement {
   const session = controller.session.get()
-  // An offline connection means this list is the last one that arrived, so its
-  // presence is a snapshot of unknown age rather than a live verdict.
   const rows = toDeviceRows(
     controller.endpoints.get(),
     session,
     Date.now(),
-    controller.connection.get() !== 'offline',
+    controller.replacedByOld(),
   )
 
   const list = el('ul', { class: 'device-list' })
   if (rows.length === 0) {
     list.append(el('li', { class: 'muted' }, t('devices.empty')))
   }
-  for (const row of rows) list.append(renderDeviceRow(row, dialog))
+  for (const row of rows) list.append(renderDeviceRow(row, dialog, controller))
 
   return el(
     'section',
@@ -411,31 +417,49 @@ function renderDevices(controller: Controller, dialog: { set(d: Dialog): void })
   )
 }
 
-function renderDeviceRow(row: DeviceRow, dialog: { set(d: Dialog): void }): HTMLElement {
+function renderDeviceRow(
+  row: DeviceRow,
+  dialog: { set(d: Dialog): void },
+  controller: Controller,
+): HTMLElement {
   const meta = el('div', { class: 'device-meta' })
   const tags: HTMLElement[] = []
   if (row.isSelf) tags.push(el('span', { class: 'tag tag-self' }, t('devices.tag.self')))
   if (row.isConsole && !row.isSelf)
     tags.push(el('span', { class: 'tag' }, t('devices.tag.console')))
-  // Google or Apple proved Tabsend uninstalled there (P-31 item 3); the row's Remove
-  // takes it out of the group. Said instead of "inactive", which would understate it.
+  // A row names a problem and nothing else: no presence dot, no "last seen" (owner
+  // ruling 2026-11-12). Google or Apple proved Tabsend uninstalled there (P-31 item 3);
+  // the row's Remove takes it out of the group. Said instead of "Not used in 30 days",
+  // which would understate it.
   if (row.endpoint.uninstalledAt)
     tags.push(el('span', { class: 'tag tag-broken' }, t('devices.tag.uninstalled')))
-  else if (row.stale) tags.push(el('span', { class: 'tag tag-stale' }, t('devices.tag.inactive')))
+  else if (row.stale) tags.push(el('span', { class: 'tag tag-stale' }, t('devices.tag.notUsed')))
 
-  meta.append(
-    el('span', { class: `dot ${row.presenceKnown ? row.presence : 'unknown'}` }),
-    el('span', { class: 'device-name' }, row.endpoint.label),
-    ...tags,
-  )
+  meta.append(el('span', { class: 'device-name' }, row.endpoint.label), ...tags)
 
-  const sub = el(
-    'div',
-    { class: 'device-sub muted' },
-    kindLabel(row.endpoint),
-    ' · ',
-    el('span', { title: absoluteTime(row.endpoint.lastSeenAt) }, row.lastSeenLabel),
-  )
+  const sub = el('div', { class: 'device-sub muted' }, kindLabel(row.endpoint))
+  const askRemove = () => dialog.set({ kind: 'remove', endpoint: row.endpoint, isSelf: row.isSelf })
+
+  // "Replaced by Dia 2?" (P-31 item 5): on the old entry's row, its own Remove (the
+  // same dialog) and Keep, which only hides the line in this console.
+  const replaced = replacedLine(row)
+  const replacedBox = replaced
+    ? el(
+        'div',
+        { class: 'device-replaced' },
+        el('div', { class: 'device-sub muted' }, replaced),
+        el(
+          'div',
+          { class: 'device-replaced-actions' },
+          el('button', { class: 'linkish', onClick: askRemove }, t('common.remove')),
+          el(
+            'button',
+            { class: 'linkish', onClick: () => controller.keepReplaced(row.endpoint.id) },
+            t('devices.replaced.keep'),
+          ),
+        ),
+      )
+    : null
 
   const actions = el(
     'div',
@@ -449,7 +473,7 @@ function renderDeviceRow(row: DeviceRow, dialog: { set(d: Dialog): void }): HTML
       'button',
       {
         class: 'btn small danger',
-        onClick: () => dialog.set({ kind: 'remove', endpoint: row.endpoint, isSelf: row.isSelf }),
+        onClick: askRemove,
       },
       t('common.remove'),
     ),
@@ -458,7 +482,7 @@ function renderDeviceRow(row: DeviceRow, dialog: { set(d: Dialog): void }): HTML
   return el(
     'li',
     { class: `device ${row.stale ? 'is-stale' : ''}` },
-    el('div', { class: 'device-info' }, meta, sub),
+    el('div', { class: 'device-info' }, meta, sub, replacedBox),
     actions,
   )
 }

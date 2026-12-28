@@ -56,7 +56,7 @@ final class EnglishCopyGoldenTests: XCTestCase {
 
         // Feedback (Chooser.swift): the share-sheet lines.
         put("chooser.sent", Feedback.sent(to: "Work laptop"))
-        put("chooser.sentQueued", Feedback.sentQueued(to: "Work laptop"))
+        put("chooser.notUsedIn30Days", Chooser.notUsedIn30DaysLine)
         put("chooser.sourceOffline", Feedback.sourceOffline)
         put("chooser.noDevices", Feedback.noDevices)
         put("chooser.sendFailed", Feedback.sendFailed)
@@ -151,8 +151,19 @@ final class EnglishCopyGoldenTests: XCTestCase {
 
         // ReplacingCopy (P-31 item 2): the offer after pairing.
         put("replacing.title", ReplacingCopy.title(oldLabel: "iPhone"))
+        let nowMs = Int64(Self.now.timeIntervalSince1970 * 1000)
         put("replacing.body", ReplacingCopy.body(
-            oldLabel: "iPhone", lastSeenAt: "2026-10-30T08:00:00.000Z", timeZone: TimeZone(identifier: "UTC")!
+            oldLabel: "iPhone", lastSeenAt: "2026-10-30T08:00:00.000Z", nowMs: nowMs,
+            timeZone: TimeZone(identifier: "UTC")!
+        ))
+        put("replacing.bodyRecent", ReplacingCopy.body(
+            oldLabel: "iPhone", lastSeenAt: "2026-11-03T09:00:00.000Z", nowMs: nowMs,
+            timeZone: TimeZone(identifier: "UTC")!
+        ))
+        // P-31 item 5: the line under an old entry's row.
+        put("replacing.replacedLine", ReplacingCopy.replacedLine(
+            newerLabel: "Dia 2 · Mac", oldLastSeenAt: "2026-10-30T08:00:00.000Z",
+            timeZone: TimeZone(identifier: "UTC")!
         ))
         put("replacing.replace", ReplacingCopy.replaceButton(oldLabel: "iPhone"))
         put("replacing.keepBoth", ReplacingCopy.keepBoth)

@@ -186,6 +186,9 @@ public protocol TabsendStore: AnyObject, Sendable {
     var history: [HistoryItem] { get set }
     /// Sends already announced as never-arrived, so it is said exactly once.
     var announcedNeverArrived: [String] { get set }
+    /// Old device ids the user answered "Keep" for on the "Replaced by Dia 2?" line of
+    /// the device list (PLANS.md P-31 item 5). Device-local, never sent anywhere.
+    var keptReplaced: [String] { get set }
     /// The persisted relay-reachability verdict; see `RelayHealth`.
     var relayHealth: RelayHealth? { get set }
     /// The wake path's own credentials [0032]: Apple's device token and the wake token
@@ -201,6 +204,11 @@ public protocol TabsendStore: AnyObject, Sendable {
     /// for the same reason as the line above. Off means this phone contacts no site
     /// for a picture, either to show one or to pass one along.
     var websiteImagesOff: Bool { get set }
+    /// When this phone first sent a tab (PLANS.md P-32, "This phone has sent"), or nil.
+    /// Set by `SendGuide.markSent` from every send, the share extension's included, so it
+    /// lives where both read it. Kept on Unpair, like the switches above: it says the person
+    /// has found how to send, not anything about the group.
+    var firstSentAt: Date? { get set }
     /// The registered relay's address only, without the cost of reading the
     /// device token. Consulted on every api call by `RelayHealthTracker`.
     var registeredRelayUrl: String? { get }
@@ -290,9 +298,11 @@ public final class MemoryStore: TabsendStore, @unchecked Sendable {
     private var _deliveredGroupKeys: [String] = []
     private var _history: [HistoryItem] = []
     private var _announcedNeverArrived: [String] = []
+    private var _keptReplaced: [String] = []
     private var _wakeRegistration: WakeRegistration?
     private var _instantDeliveryOptOut = false
     private var _websiteImagesOff = false
+    private var _firstSentAt: Date?
     private var _newDeviceWatch: NewDeviceWatch?
     private var _groupResetWatch: GroupResetWatch?
 
@@ -346,6 +356,10 @@ public final class MemoryStore: TabsendStore, @unchecked Sendable {
         get { lock.withLock { _announcedNeverArrived } }
         set { lock.withLock { _announcedNeverArrived = newValue } }
     }
+    public var keptReplaced: [String] {
+        get { lock.withLock { _keptReplaced } }
+        set { lock.withLock { _keptReplaced = newValue } }
+    }
     public var wakeRegistration: WakeRegistration? {
         get { lock.withLock { _wakeRegistration } }
         set { lock.withLock { _wakeRegistration = newValue } }
@@ -357,6 +371,10 @@ public final class MemoryStore: TabsendStore, @unchecked Sendable {
     public var websiteImagesOff: Bool {
         get { lock.withLock { _websiteImagesOff } }
         set { lock.withLock { _websiteImagesOff = newValue } }
+    }
+    public var firstSentAt: Date? {
+        get { lock.withLock { _firstSentAt } }
+        set { lock.withLock { _firstSentAt = newValue } }
     }
     public var registeredRelayUrl: String? {
         lock.withLock { _registration?.relayUrl }
@@ -405,12 +423,14 @@ public final class MemoryStore: TabsendStore, @unchecked Sendable {
             _deliveredGroupKeys = []
             _history = []
             _announcedNeverArrived = []
+            _keptReplaced = []
             _wakeRegistration = nil
             _newDeviceWatch = nil
             _groupResetWatch = nil
             // `_instantDeliveryOptOut` deliberately SURVIVES: it is a standing choice
             // about this phone's background activity, not group data, and re-pairing
             // must not quietly switch a wake path back on that somebody turned off.
+            // `_firstSentAt` survives too (see the protocol).
         }
     }
 }

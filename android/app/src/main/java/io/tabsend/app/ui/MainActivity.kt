@@ -3,6 +3,7 @@ package io.tabsend.app.ui
 import android.Manifest
 import android.content.ActivityNotFoundException
 import android.content.ClipData
+import android.content.ClipDescription
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
@@ -14,10 +15,16 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
+import android.text.SpannableStringBuilder
+import android.text.Spanned
+import android.text.style.ForegroundColorSpan
+import android.text.style.UnderlineSpan
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
+import android.view.ViewGroup
 import android.view.WindowManager
+import android.view.textclassifier.TextClassifier
 import android.widget.Button
 import android.widget.ImageButton
 import android.widget.EditText
@@ -29,8 +36,13 @@ import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AlertDialog
+import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
 import androidx.core.widget.doAfterTextChanged
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
 import com.google.android.material.color.MaterialColors
@@ -51,6 +63,7 @@ import io.tabsend.app.R
 import io.tabsend.app.databinding.ActivityMainBinding
 import io.tabsend.app.databinding.SheetPairingHelpBinding
 import io.tabsend.app.logic.Chooser
+import io.tabsend.app.logic.CopiedLink
 import io.tabsend.app.logic.DeviceRowAction
 import io.tabsend.app.logic.DeviceRowActions
 import io.tabsend.app.logic.Feedback
@@ -72,7 +85,9 @@ import io.tabsend.app.logic.Protocol
 import io.tabsend.app.logic.RelayErrorText
 import io.tabsend.app.logic.RelayMove
 import io.tabsend.app.logic.Replacing
+import io.tabsend.app.logic.SendGuide
 import io.tabsend.app.logic.ServicePlan
+import io.tabsend.app.logic.isoOf
 import io.tabsend.app.logic.isRelayDown
 import io.tabsend.app.logic.minutesSinceLastOk
 import io.tabsend.app.logic.parseIsoMillis
@@ -98,7 +113,9 @@ import io.tabsend.app.store.Store
 import io.tabsend.app.wire.CreatePairingResponse
 import io.tabsend.app.wire.Endpoint
 import io.tabsend.app.wire.GroupResetState
+import io.tabsend.app.wire.SendPayload
 import io.tabsend.app.work.Scheduling
+import io.tabsend.app.work.SendReminder
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -132,6 +149,20 @@ class MainActivity : AppCompatActivity() {
     /** The share box's longer text is showing ("Read more"). */
     private var shareBoxExpanded = false
 
+    /** How to send from this phone (P-32): the hints under "Your devices". */
+    private val hints get() = binding.sendHints
+
+    /** Devices this phone can send to in the list last drawn ([SendGuide.sendableOthers]). */
+    private var sendableOthers = 0
+
+    /** The clipboard held a link the last time this screen looked ([refreshCopiedLink]). Never the link itself. */
+    private var copiedLinkHere = false
+
+    /** When the app last came to the front: "Put Tabsend first" waits for an opening after the first send. */
+    private var openedAt = 0L
+
+    private val clipChanged = ClipboardManager.OnPrimaryClipChangedListener { refreshCopiedLink() }
+
     /** Google's review card; nothing until the Play review library is added ([ReviewLauncher]). */
     private val reviewLauncher: ReviewLauncher = NoReviewLauncher
 
@@ -159,6 +190,13 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        // Draw edge to edge on every Android version (Android 15 and later do it anyway), so
+        // the screens look the same everywhere. Before super, as the call asks. The bars take
+        // no colour from code: the view behind them fills them (SystemBars), and the icons turn
+        // light or dark with the phone's dark mode.
+        enableEdgeToEdge()
+        // The bottom tabs' ground runs behind the three-button bar, as it did before.
+        SystemBars.noNavigationStripe(window)
         super.onCreate(savedInstanceState)
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
@@ -167,6 +205,8 @@ class MainActivity : AppCompatActivity() {
         SystemBars.pad(binding.nameCard)
         // The bottom tabs pad their own foot, so their ground runs behind the nav bar.
         SystemBars.pad(binding.pairedCard, bottom = false)
+        SystemBars.padBottomBar(binding.bottomTabs)
+        useSideTabs(resources.configuration.screenWidthDp >= SIDE_TABS_FROM_DP)
 
         account = AccountFlow(
             this, binding, store, accountModel,
@@ -195,6 +235,13 @@ class MainActivity : AppCompatActivity() {
             showTab(item.itemId)
             true
         }
+        // The side rail, on a wide window, drives the same tabs: the bottom tabs stay the one
+        // place the choice lives, hidden or not, and showTab marks the rail to match.
+        binding.sideTabs.setOnItemSelectedListener { item ->
+            binding.bottomTabs.selectedItemId = item.itemId
+            true
+        }
+        binding.sideTabs.setOnItemReselectedListener { item -> binding.bottomTabs.selectedItemId = item.itemId }
         // Tapping the tab already showing goes back to the top of it.
         binding.bottomTabs.setOnItemReselectedListener { item ->
             when (item.itemId) {
@@ -240,6 +287,20 @@ class MainActivity : AppCompatActivity() {
         binding.renameButton.setOnClickListener {
             store.registration?.let { promptRename(it.endpointId, it.label, isThisPhone = true) }
         }
+        binding.sendGuideButton.setOnClickListener { openSendGuide() }
+        hints.sendReminder.text = reminderLine()
+        hints.sendReminder.contentDescription = reminderSpoken()
+        hints.sendReminder.setOnClickListener { openSendGuide() }
+        // TalkBack says "double-tap to Show me how", not just "to activate".
+        ViewCompat.replaceAccessibilityAction(
+            hints.sendReminder,
+            AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_CLICK,
+            getString(R.string.guide_show_me_how),
+            null,
+        )
+        hints.copiedSend.setOnClickListener { sendCopiedLink() }
+        hints.pinTipGotIt.setOnClickListener { endPinTip() }
+        hints.pinTipClose.setOnClickListener { endPinTip() }
         binding.relayMoveButton.setOnClickListener { promptMoveRelay() }
         binding.refreshButton.setOnClickListener { render(); heartbeatNow() }
         binding.unpairButton.setOnClickListener { confirmUnpair() }
@@ -247,6 +308,8 @@ class MainActivity : AppCompatActivity() {
         // The saved tab wins on a recreate: the launching intent still says what it said.
         currentTab = savedInstanceState?.getInt(KEY_TAB) ?: wantedTab(intent) ?: R.id.tabHome
         render()
+        // The one reminder's tap (P-32 item 6). Not again on a recreate.
+        if (savedInstanceState == null && wantsSendGuide(intent)) openSendGuide()
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -259,11 +322,20 @@ class MainActivity : AppCompatActivity() {
         account.applyDebugExtras(intent)
         handleDeepLink(intent)
         wantedTab(intent)?.let { if (store.isRegistered) binding.bottomTabs.selectedItemId = it }
+        if (wantsSendGuide(intent)) openSendGuide()
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
-        if (hasFocus) offerCopiedLink()
+        if (hasFocus) {
+            offerCopiedLink()
+            refreshCopiedLink()
+        }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        openedAt = System.currentTimeMillis()
     }
 
     override fun onResume() {
@@ -290,6 +362,8 @@ class MainActivity : AppCompatActivity() {
         StreamManager.onDevicesChanged = devicesChanged
         // A tab that arrives, or a history sync, shows at once on whichever tab is up.
         store.onTimelineChanged = timelineChanged
+        // A link copied while this screen is in front shows its card at once (P-32 item 5).
+        getSystemService(ClipboardManager::class.java)?.addPrimaryClipChangedListener(clipChanged)
     }
 
     override fun onPause() {
@@ -298,6 +372,7 @@ class MainActivity : AppCompatActivity() {
         if (GroupResetWatcher.onChange === resetChanged) GroupResetWatcher.onChange = null
         if (StreamManager.onDevicesChanged === devicesChanged) StreamManager.onDevicesChanged = null
         if (store.onTimelineChanged === timelineChanged) store.onTimelineChanged = null
+        getSystemService(ClipboardManager::class.java)?.removePrimaryClipChangedListener(clipChanged)
         mainThread.removeCallbacks(redrawTimeline)
     }
 
@@ -358,10 +433,8 @@ class MainActivity : AppCompatActivity() {
         binding.nameCard.visibility = if (naming) View.VISIBLE else View.GONE
         binding.pairedCard.visibility = View.GONE
         // The pairing screen sits on the phone ground, like every screen after it
-        // (APP_UI "One ground per phone app"). Android 15 and later ignore this and show
-        // the screen's own ground behind the bar instead (SystemBars); older versions
-        // still paint the bar from it.
-        window.statusBarColor = getColor(R.color.ts_phone_ground)
+        // (APP_UI "One ground per phone app"). The bar shows the screen's own ground
+        // behind it (SystemBars); no bar colour is set in code.
 
         if (binding.deviceNameInput.text.isNullOrBlank()) {
             binding.deviceNameInput.setText(defaultDeviceName())
@@ -399,7 +472,6 @@ class MainActivity : AppCompatActivity() {
         binding.joinCard.visibility = View.GONE
         binding.nameCard.visibility = View.GONE
         binding.pairedCard.visibility = View.VISIBLE
-        window.statusBarColor = getColor(R.color.ts_phone_ground)
 
         val reg = store.registration ?: return
         binding.settingsName.text = reg.label
@@ -442,6 +514,7 @@ class MainActivity : AppCompatActivity() {
         renderGroupReset()
         renderNewDevices()
         account.renderPaired()
+        renderPinTip()
         showTab(currentTab)
         renderShareBox()
         maybeAskForReview()
@@ -467,6 +540,7 @@ class MainActivity : AppCompatActivity() {
             lastReviewAskAt = store.reviewAskTimes.maxOrNull(),
             reviewAskedThisSession = reviewAskedThisSession,
             relayIsHosted = InAppAsks.isHostedRelay(store.registration?.relayUrl.orEmpty()),
+            pinTipThisSession = pinTipShownThisSession,
         )
         if (variant == null) {
             binding.shareBox.visibility = View.GONE
@@ -507,6 +581,7 @@ class MainActivity : AppCompatActivity() {
             shareBoxShownThisSession = shareBoxShownThisSession,
             lastSendSucceeded = store.lastSendSucceeded,
             errorShowing = errorShowing,
+            pinTipThisSession = pinTipShownThisSession,
         )
         if (may && reviewLauncher.launch(this)) {
             reviewAskedThisSession = true
@@ -548,10 +623,200 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    // --- How to send from this phone [P-32] --------------------------------------------
+
+    /** "Send from this phone", from the line under the devices, Settings or the reminder. */
+    private fun openSendGuide() {
+        if (!store.isRegistered) return
+        startActivity(SendGuideActivity.intent(this))
+    }
+
+    /**
+     * The step once after pairing ([SendGuide.showGuide]), when the group has a device to send
+     * to. Only while this screen is in front: otherwise it stays armed for the next look.
+     */
+    private fun maybeOpenSendGuide(endpoints: List<Endpoint>, selfId: String) {
+        if (isFinishing || !lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) return
+        val show = SendGuide.showGuide(store.sendGuideArmed, SendGuide.sendableOthers(endpoints, selfId), store.firstSentAt)
+        if (!show) return
+        store.sendGuideShown()
+        openSendGuide()
+    }
+
+    private fun wantsSendGuide(intent: Intent?): Boolean =
+        intent?.getBooleanExtra(EXTRA_OPEN_SEND_GUIDE, false) == true
+
+    /** "To send a link, tap [share] Share in any app and choose Tabsend. Show me how" */
+    private fun reminderLine(): CharSequence {
+        val marker = "\uFFFC"
+        val line = SpannableStringBuilder(getString(R.string.send_reminder, marker))
+        val at = line.indexOf(marker)
+        val icon = getDrawable(R.drawable.ic_share)?.mutate()
+        if (at >= 0 && icon != null) {
+            val size = (hints.sendReminder.textSize * 1.05f).toInt()
+            icon.setBounds(0, 0, size, size)
+            icon.setTint(getColor(R.color.ts_phone_muted))
+            line.setSpan(InlineIconSpan(icon), at, at + marker.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        }
+        line.append(' ')
+        val start = line.length
+        line.append(getString(R.string.guide_show_me_how))
+        line.setSpan(ForegroundColorSpan(getColor(R.color.ts_accent_fill)), start, line.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        line.setSpan(UnderlineSpan(), start, line.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        return line
+    }
+
+    /** The same line for a screen reader, without the icon. */
+    private fun reminderSpoken(): String =
+        getString(R.string.send_reminder, "").replace(Regex("\\s+"), " ").trim()
+
+    /** The reminder line, or a copied link in its place, or nothing ([SendGuide.homeSlot]). */
+    private fun renderSendSlot() {
+        val slot = SendGuide.homeSlot(sendableOthers, copiedLinkHere)
+        hints.sendReminder.visibility = if (slot == SendGuide.Slot.Reminder) View.VISIBLE else View.GONE
+        hints.copiedCard.visibility = if (slot == SendGuide.Slot.CopiedLink) View.VISIBLE else View.GONE
+    }
+
+    /** "Put Tabsend first", once after the first send ([SendGuide.showPinTip]); the asks wait for it. */
+    private fun renderPinTip() {
+        val show = SendGuide.showPinTip(store.firstSentAt, openedAt, store.pinTipDone)
+        hints.pinTip.visibility = if (show) View.VISIBLE else View.GONE
+        if (show) pinTipShownThisSession = true
+    }
+
+    private fun endPinTip() {
+        store.pinTipDone = true
+        hints.pinTip.visibility = View.GONE
+    }
+
+    /**
+     * Look whether the clipboard holds a link (P-32 item 5), and show or hide its card. Only with
+     * focus: Android 10 and later let only the app in front look.
+     */
+    private fun refreshCopiedLink() {
+        if (!store.isRegistered || !hasWindowFocus()) return
+        val here = try {
+            copiedLinkOnClipboard()
+        } catch (_: RuntimeException) {
+            false // a clipboard the system will not describe is no link
+        }
+        if (here == copiedLinkHere) return
+        copiedLinkHere = here
+        renderSendSlot()
+    }
+
+    /**
+     * Whether the clip is a link worth offering ([CopiedLink.offer]). On Android 12 and later
+     * only the description is asked, which shows no "pasted" notice: the system's own
+     * classification says whether it is a web address. Android 11 and older classify nothing,
+     * and show no notice either, so the text is read there; only the answer is kept.
+     */
+    private fun copiedLinkOnClipboard(): Boolean {
+        val cm = getSystemService(ClipboardManager::class.java) ?: return false
+        val desc = cm.primaryClipDescription ?: return false
+        val ownLabel = desc.label?.toString() == CopiedLink.OWN_SETUP_LINK_LABEL
+        val sensitive = desc.extras?.getBoolean(EXTRA_IS_SENSITIVE, false) == true
+        val stamp = desc.timestamp
+        val uriList = desc.hasMimeType(ClipDescription.MIMETYPE_TEXT_URILIST)
+        val score: Float? =
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                desc.classificationStatus == ClipDescription.CLASSIFICATION_COMPLETE
+            ) {
+                desc.getConfidenceScore(TextClassifier.TYPE_URL)
+            } else {
+                null
+            }
+        val mayRead = Build.VERSION.SDK_INT < Build.VERSION_CODES.S &&
+            !ownLabel && !sensitive && stamp != store.copiedLinkSentStamp && !uriList &&
+            desc.hasMimeType("text/*")
+        val textHasLink: Boolean? = if (mayRead) {
+            CopiedLink.urlIn(cm.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(this)) != null
+        } else {
+            null
+        }
+        return CopiedLink.offer(ownLabel, sensitive, stamp, store.copiedLinkSentStamp, uriList, score, textHasLink)
+    }
+
+    /**
+     * "Send it": read the clipboard now, on the tap (Android 12 and later say so), take its first
+     * web address, and ask which device in the list Send again uses. Nothing is sent without a
+     * pick, and nothing of the clipboard is kept but the clip's time stamp, which hides its card.
+     */
+    private fun sendCopiedLink() {
+        val cm = getSystemService(ClipboardManager::class.java) ?: return
+        val stamp = cm.primaryClipDescription?.timestamp
+        val url = CopiedLink.urlIn(cm.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(this))
+        if (url == null) {
+            Toast.makeText(this, R.string.copied_gone, Toast.LENGTH_LONG).show()
+            copiedLinkHere = false
+            renderSendSlot()
+            return
+        }
+        val choices = NewDeviceWatcher.heldTabChoices(store).sortedBy { it.label.lowercase() }
+        val dialog = MaterialAlertDialogBuilder(this).setTitle(GoneTargetCopy.sendToMenu(texts()))
+        if (choices.isEmpty()) {
+            dialog.setMessage(GoneTargetCopy.noOtherDevice(texts())).setPositiveButton(android.R.string.ok, null)
+        } else {
+            dialog.setItems(choices.map { it.label }.toTypedArray()) { _, which ->
+                // The list may have changed while the dialog was open.
+                val target = NewDeviceWatcher.heldTabChoices(store).firstOrNull { it.id == choices[which].id }
+                if (target == null) {
+                    Toast.makeText(this, R.string.history_send_again_gone, Toast.LENGTH_LONG).show()
+                    return@setItems
+                }
+                store.copiedLinkSentStamp = stamp
+                copiedLinkHere = false
+                renderSendSlot()
+                val payload = SendPayload(url = url, sentAt = isoOf(System.currentTimeMillis()))
+                lifecycleScope.launch {
+                    val outcome = Sender.sendTo(this@MainActivity, target, payload)
+                    Toast.makeText(
+                        this@MainActivity,
+                        Feedback.banner(texts(), outcome.view()).headline,
+                        Toast.LENGTH_LONG,
+                    ).show()
+                    render()
+                }
+            }.setNegativeButton(android.R.string.cancel, null)
+        }
+        dialog.show()
+    }
+
     /** Show one bottom tab. Pictures are asked for only on the tab in front. */
+    /**
+     * The three tabs as a side rail on a window [SIDE_TABS_FROM_DP] wide or wider (a tablet, a
+     * phone turned sideways, a wide split screen), and along the bottom otherwise (P-34, the
+     * owner's pick of 2026-11-13). The screens themselves stay a centered column
+     * ([CenteredColumn]). A turn or a resize recreates this screen, so this runs once each time.
+     */
+    private fun useSideTabs(side: Boolean) {
+        binding.sideTabs.visibility = if (side) View.VISIBLE else View.GONE
+        binding.sideTabsLine.visibility = if (side) View.VISIBLE else View.GONE
+        binding.bottomTabs.visibility = if (side) View.GONE else View.VISIBLE
+        binding.bottomTabsLine.visibility = if (side) View.GONE else View.VISIBLE
+        if (!side) return
+        // The screen around the rail already pads for the bars; Material's rail would pad for
+        // them a second time.
+        ViewCompat.setOnApplyWindowInsetsListener(binding.sideTabs) { _, _ -> WindowInsetsCompat.CONSUMED }
+        // With no bottom tabs, the screen keeps clear of the navigation bar itself.
+        SystemBars.padBottomBar(binding.pairedBody)
+        // "Add a device" sits at the column's right edge, not the window's.
+        val fabMargin = (binding.addDeviceButton.layoutParams as ViewGroup.MarginLayoutParams).marginEnd
+        binding.homeScroll.addOnLayoutChangeListener { v, left, _, right, _, _, _, _, _ ->
+            val end = fabMargin + CenteredColumn.sideSpace(right - left, v.resources.displayMetrics.density)
+            val params = binding.addDeviceButton.layoutParams as ViewGroup.MarginLayoutParams
+            if (params.marginEnd != end) {
+                params.marginEnd = end
+                binding.addDeviceButton.post { binding.addDeviceButton.layoutParams = params }
+            }
+        }
+    }
+
     private fun showTab(tab: Int) {
         val leftHistory = currentTab == R.id.tabHistory && tab != R.id.tabHistory
         currentTab = tab
+        // Marks the rail without calling its listener (which would select the tab again).
+        binding.sideTabs.menu.findItem(tab)?.isChecked = true
         binding.homeScroll.visibility = if (tab == R.id.tabHome) View.VISIBLE else View.GONE
         binding.historyScroll.visibility = if (tab == R.id.tabHistory) View.VISIBLE else View.GONE
         binding.settingsScroll.visibility = if (tab == R.id.tabSettings) View.VISIBLE else View.GONE
@@ -707,7 +972,7 @@ class MainActivity : AppCompatActivity() {
 
     /** A Material 3 text button, quiet because the amber card already carries the weight. */
     private fun cardButton(text: String, color: Int, onClick: () -> Unit): MaterialButton =
-        MaterialButton(this, null, com.google.android.material.R.attr.borderlessButtonStyle).apply {
+        MaterialButton(this, null, androidx.appcompat.R.attr.borderlessButtonStyle).apply {
             this.text = text
             setTextColor(color)
             setOnClickListener { onClick() }
@@ -896,7 +1161,7 @@ class MainActivity : AppCompatActivity() {
      * cannot carry it somewhere else.
      */
     private fun sendToButton(messageId: String, others: List<Endpoint>): Button =
-        Button(this, null, com.google.android.material.R.attr.borderlessButtonStyle).apply {
+        Button(this, null, androidx.appcompat.R.attr.borderlessButtonStyle).apply {
             text = GoneTargetCopy.sendToMenu(texts())
             setTextColor(getColor(R.color.ts_accent_fill))
             setAllCaps(false)
@@ -934,7 +1199,7 @@ class MainActivity : AppCompatActivity() {
      * reconciles the notices against the queue it has just changed (§4d).
      */
     private fun cancelHeldButton(messageId: String): Button =
-        Button(this, null, com.google.android.material.R.attr.borderlessButtonStyle).apply {
+        Button(this, null, androidx.appcompat.R.attr.borderlessButtonStyle).apply {
             text = getString(R.string.held_tab_cancel)
             // A text button in the accent colour, full touch height.
             setTextColor(getColor(R.color.ts_accent_fill))
@@ -1005,6 +1270,10 @@ class MainActivity : AppCompatActivity() {
                 StreamService.sync(this@MainActivity)
                 // Paired: nothing is waiting for a sign-up link any more.
                 account.pairingDone()
+                // How to send (P-32): the step waits for a device to send to, and the one
+                // reminder for three days.
+                store.armSendGuide()
+                SendReminder.schedule(this@MainActivity)
                 // An outdated-but-workable build pairs normally and says so after
                 // the fact — the advisory rides along with success, never instead of it.
                 val linked = Protocol.message(texts(), compat) ?: getString(R.string.join_linked)
@@ -1065,10 +1334,13 @@ class MainActivity : AppCompatActivity() {
             renderShareBox()
             // Right after this phone paired, and only then: an old copy of it (P-31).
             // Spent by the first list whether or not it came, so it is asked once at most.
+            var asked = false
             if (replaceOfferPending) {
                 replaceOfferPending = false
-                if (fetched) offerReplace(endpoints, reg)
+                if (fetched) asked = offerReplace(endpoints, reg)
             }
+            // "Send from this phone" once after pairing, after the replace question if there is one.
+            if (!asked) maybeOpenSendGuide(endpoints, reg.endpointId)
             // Wherever the device list is asked for, the reset that waits is too
             // [P-18 item 12]. Best effort: it keeps the last answer when offline.
             withContext(Dispatchers.IO) {
@@ -1087,41 +1359,45 @@ class MainActivity : AppCompatActivity() {
         binding.devicesList.removeAllViews()
         // Only this phone so far: say what to do next (frame a5).
         binding.devicesEmpty.visibility = if (endpoints.none { it.id != selfId }) View.VISIBLE else View.GONE
-        // Presence is only claimable while the snapshot it came from is recent;
-        // this list is painted from cache first and again after a fetch that may
-        // have failed, so an unreachable relay must not leave green dots behind.
-        val known = Chooser.presenceKnown(store.cachedEndpointsAt, System.currentTimeMillis())
+        // Under the list, the one spot for sending (P-32).
+        sendableOthers = SendGuide.sendableOthers(endpoints, selfId)
+        renderSendSlot()
+        val now = System.currentTimeMillis()
         // The device sends go to first (the chooser's own primary), marked "Main".
         val mainId = store.sourcePrefs.primaryTargetId
-        // Sending is paused: only on the relay's word (frame a8), never from a date. "Paused"
-        // takes the place of the online and offline words, which say nothing while nothing is sent.
+        // Sending is paused: only on the relay's word (frame a8), never from a date.
         val paused = GroupService.plan(store.groupService) == ServicePlan.TrialEnded
+        // "Replaced by Dia 2?" under an old copy of a reinstalled device (P-31 item 5).
+        val replaced = Replacing.findReplacedOthers(
+            selfId,
+            endpoints,
+            NewDeviceWatcher.removedHere(store),
+            store.keptReplaced,
+            now,
+        ).associateBy { it.old.id }
         // Plain Material list rows, no dividers: the icon containers separate them.
         endpoints.sortedBy { it.label.lowercase() }.forEach { ep ->
-            // A word for every state; green only for the one that is a live fact.
-            val (status, color) = when {
-                paused -> getString(R.string.device_status_paused) to R.color.ts_phone_muted
-                ep.id == selfId -> getString(R.string.device_this_phone) to R.color.ts_phone_muted
-                // Google or Apple proved Tabsend uninstalled there (P-31 item 3). Red, and a
-                // Remove right on the row (owner's pick B, 2026-11-09): sends to it are refused.
-                ep.uninstalledAt != null -> getString(R.string.device_status_uninstalled) to R.color.ts_danger
-                !known -> getString(R.string.device_status_unknown) to R.color.ts_phone_muted
-                ep.presence == "online" -> getString(R.string.device_status_online) to R.color.ts_success
-                else -> getString(R.string.device_status_offline) to R.color.ts_phone_muted
-            }
+            val self = ep.id == selfId
+            // A status only for a problem (owner ruling 2026-11-12): the relay cannot know
+            // whether a closed device will get a tab, so a healthy row says nothing about it.
+            // An uninstalled one is red, with a Remove right on the row (owner's pick B,
+            // 2026-11-09): sends to it are refused.
+            val problem = Chooser.problemFor(ep, now, isSelf = self, paused = paused)
             // No "New" tag and nothing to answer (P-23): a device that joined is told once,
             // by the system notification, and its row is like any other.
             val row = DeviceRows.row(
                 this,
                 name = ep.label,
                 kind = ep.kind,
-                isMain = ep.id == mainId && ep.id != selfId,
-                detail = if (paused && ep.id == selfId) {
-                    // "This phone · Paused", like "Chrome · Paused" on the others.
-                    DeviceRows.detail(this, ep.kind, status, color, kindWord = getString(R.string.device_this_phone))
-                } else {
-                    DeviceRows.detail(this, ep.kind, status, color)
-                },
+                isMain = ep.id == mainId && !self,
+                // "This phone" (or "This phone · Paused") here, "Chrome · Paused" on the others.
+                detail = DeviceRows.detail(
+                    this,
+                    ep.kind,
+                    problem?.let { getString(it.text) },
+                    if (problem?.danger == true) R.color.ts_danger else R.color.ts_phone_muted,
+                    kindWord = if (self) getString(R.string.device_this_phone) else DeviceRows.kindLabel(this, ep.kind),
+                ),
             )
             // Every device has a More menu: Rename for all, Remove for every device but this
             // phone [P-10]. Remove sits behind a menu rather than a tap on the row, because
@@ -1130,7 +1406,56 @@ class MainActivity : AppCompatActivity() {
             if (ep.uninstalledAt != null && ep.id != selfId) row.addView(removeButton(ep))
             row.addView(moreButton(ep, selfId))
             binding.devicesList.addView(row)
+            replaced[ep.id]?.let { pair -> binding.devicesList.addView(replacedLine(pair, selfId)) }
         }
+    }
+
+    /**
+     * "Replaced by Dia 2? Not online since Nov 5." under the old entry's name, with the
+     * row's own Remove (and its question) and "Keep", which only hides the line on this
+     * phone (P-31 item 5, owner's pick 2026-11-12). The rule is [Replacing.findReplacedOthers].
+     * Nothing here answers or accepts the newer device (L1).
+     */
+    private fun replacedLine(pair: Replacing.ReplacedPair, selfId: String): LinearLayout {
+        val old = pair.old
+        val seen = Replacing.strictIsoMillis(old.lastSeenAt)?.let { GroupService.shortDay(it, locale = uiLocale()) } ?: ""
+        val block = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            // Lined up with the name: the 40dp icon container and its 16dp gap.
+            setPadding(dp(56), 0, 0, dp(4))
+        }
+        block.addView(
+            TextView(this).apply {
+                text = getString(R.string.replaced_by_line, Replacing.appNameOf(pair.newer.label), seen)
+                setTextAppearance(R.style.TextAppearance_Tabsend_RowDetail)
+                setTextColor(getColor(R.color.ts_phone_muted))
+            },
+        )
+        val buttons = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        buttons.addView(
+            MaterialButton(this, null, androidx.appcompat.R.attr.borderlessButtonStyle).apply {
+                text = getString(R.string.remove_device_action)
+                contentDescription = getString(R.string.device_remove_for, old.label)
+                minHeight = dp(48)
+                setOnClickListener { confirmRemove(old.id, old.label) }
+            },
+        )
+        buttons.addView(
+            MaterialButton(this, null, androidx.appcompat.R.attr.borderlessButtonStyle).apply {
+                text = getString(R.string.replaced_by_keep)
+                contentDescription = getString(R.string.replaced_by_keep_for, old.label)
+                minHeight = dp(48)
+                setOnClickListener { keepReplaced(old.id, selfId) }
+            },
+        )
+        block.addView(buttons)
+        return block
+    }
+
+    /** "Keep": remember the old id on this phone only, and redraw without the line. */
+    private fun keepReplaced(oldId: String, selfId: String) {
+        if (oldId !in store.keptReplaced) store.keptReplaced = store.keptReplaced + oldId
+        renderDevices(store.cachedEndpoints, selfId)
     }
 
     /**
@@ -1139,7 +1464,7 @@ class MainActivity : AppCompatActivity() {
      * first, like the menu's Remove.
      */
     private fun removeButton(ep: Endpoint): MaterialButton =
-        MaterialButton(this, null, com.google.android.material.R.attr.borderlessButtonStyle).apply {
+        MaterialButton(this, null, androidx.appcompat.R.attr.borderlessButtonStyle).apply {
             text = getString(R.string.remove_device_action)
             setTextColor(getColor(R.color.ts_danger))
             contentDescription = getString(R.string.device_remove_for, ep.label)
@@ -1231,16 +1556,24 @@ class MainActivity : AppCompatActivity() {
      * this phone paired, when the group still holds an old offline copy of it (a
      * reinstall). The rule is [Replacing.findReplacedSelf]; "Keep both" only closes.
      */
-    private fun offerReplace(endpoints: List<Endpoint>, reg: Registration) {
-        if (isFinishing || isDestroyed) return
+    private fun offerReplace(endpoints: List<Endpoint>, reg: Registration): Boolean {
+        if (isFinishing || isDestroyed) return false
         val old = Replacing.findReplacedSelf(
             reg.endpointId,
             endpoints,
             NewDeviceWatcher.removedHere(store),
             System.currentTimeMillis(),
-        ) ?: return
-        val seenMs = Replacing.strictIsoMillis(old.lastSeenAt) ?: return
+        ) ?: return false
+        val nowMs = System.currentTimeMillis()
+        val seenMs = Replacing.strictIsoMillis(old.lastSeenAt) ?: return false
         val seen = GroupService.shortDay(seenMs, locale = uiLocale())
+        // Offered within the day only because the names clash (a quick reinstall): "since"
+        // today's date would read oddly, so it says when instead.
+        val body = if (nowMs - seenMs <= Replacing.REPLACE_QUIET_MS) {
+            getString(R.string.replace_offer_body_recent, old.label)
+        } else {
+            getString(R.string.replace_offer_body, old.label, seen)
+        }
         val app = Replacing.appNameOf(old.label)
         val container = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -1248,7 +1581,7 @@ class MainActivity : AppCompatActivity() {
         }
         container.addView(
             TextView(this).apply {
-                text = getString(R.string.replace_offer_body, old.label, seen)
+                text = body
                 setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_BodyMedium)
             },
         )
@@ -1265,7 +1598,10 @@ class MainActivity : AppCompatActivity() {
             .setView(container)
             .setPositiveButton(getString(R.string.replace_offer_replace, app)) { _, _ -> replaceOldCopy(old.id, old.label) }
             .setNegativeButton(R.string.replace_offer_keep_both, null)
+            // "Send from this phone" waits for the answer (P-32).
+            .setOnDismissListener { maybeOpenSendGuide(store.cachedEndpoints, reg.endpointId) }
             .show()
+        return true
     }
 
     /**
@@ -1437,7 +1773,7 @@ class MainActivity : AppCompatActivity() {
         val dialog = MaterialAlertDialogBuilder(this)
             .setTitle(R.string.add_device)
             .setView(container)
-            .setPositiveButton(R.string.pair_copy_link) { _, _ -> copyToClipboard("Tabsend setup link", copyLink) } // l10n-ignore: clipboard label, never shown
+            .setPositiveButton(R.string.pair_copy_link) { _, _ -> copyToClipboard(CopiedLink.OWN_SETUP_LINK_LABEL, copyLink) }
             .setNegativeButton(R.string.pair_close, null)
             .create()
         dialog.window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE or WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -1524,7 +1860,7 @@ class MainActivity : AppCompatActivity() {
 
         dialog.setOnShowListener {
             val actionButton = dialog.getButton(AlertDialog.BUTTON_POSITIVE)
-            val errorColor = MaterialColors.getColor(status, com.google.android.material.R.attr.colorError)
+            val errorColor = MaterialColors.getColor(status, androidx.appcompat.R.attr.colorError)
             var commit: (() -> Unit)? = null
 
             fun setStatus(text: String, color: Int) {
@@ -1902,9 +2238,29 @@ class MainActivity : AppCompatActivity() {
         private const val EXTRA_OPEN_HISTORY = "io.tabsend.app.OPEN_HISTORY"
         private const val TIMELINE_REDRAW_MS = 150L
 
+        /**
+         * From this window width (dp) the tabs move to a side rail: Material's "medium" width,
+         * and where Android 16 stops honouring a phone app's orientation lock (P-34).
+         */
+        private const val SIDE_TABS_FROM_DP = 600
+
         /** Per app run: the share box showed, or the review card was asked for. The two never share a session. */
         @Volatile private var shareBoxShownThisSession = false
         @Volatile private var reviewAskedThisSession = false
+
+        /** Per app run: "Put Tabsend first" showed. It goes before the two asks (P-32 item 4). */
+        @Volatile private var pinTipShownThisSession = false
+
+        private const val EXTRA_OPEN_SEND_GUIDE = "io.tabsend.app.OPEN_SEND_GUIDE"
+
+        /** ClipDescription.EXTRA_IS_SENSITIVE (Android 13), by value: older phones may carry it too. */
+        private const val EXTRA_IS_SENSITIVE = "android.content.extra.IS_SENSITIVE"
+
+        /** Open the app on "Send from this phone", for the one reminder (P-32 item 6). */
+        fun sendGuideIntent(context: Context): Intent =
+            Intent(context, MainActivity::class.java)
+                .putExtra(EXTRA_OPEN_SEND_GUIDE, true)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 
         /** Open the app on its History tab, for a notice that says to look there. */
         fun historyIntent(context: Context): Intent =
@@ -1934,6 +2290,9 @@ class MainActivity : AppCompatActivity() {
                 setPrompt(getString(R.string.scan_prompt))
                 setBeepEnabled(false)
                 setCaptureActivity(QrScanActivity::class.java)
+                // Let the scanner turn with the phone (P-34): zxing otherwise pins it to
+                // whatever the screen shows when it opens, whatever the manifest says.
+                setOrientationLocked(false)
             },
         )
     }

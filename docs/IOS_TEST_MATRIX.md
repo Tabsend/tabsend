@@ -105,6 +105,21 @@ Tester / UTC time:
 | [ ] | SEND-09 | BLOCKING | A relay error, certificate failure, revoked credential, and protocol mismatch are distinguishable from ordinary offline status. |
 | [ ] | SEND-10 | SUPPLEMENTAL | Share from at least one non-Safari browser and one other app that supplies a web URL. |
 
+### 3a. How to send from this phone (`PLANS.md` P-32)
+
+Run GUIDE-02 to GUIDE-06 on **iOS 18 and iOS 26** (Apple moved Safari's Share button behind ···
+in iOS 26's default layout), in English and German. The Simulator showed the screens on
+2026-11-13 (iOS 26.5 only); none of this has been seen on a real phone.
+
+| Done | ID | Level | Check |
+| --- | --- | --- | --- |
+| [ ] | GUIDE-01 | BLOCKING | P-32 item 1, TestFlight build: pair, send once to each device, then in **Safari** and in **Chrome** the share sheet's top row shows each device with the Tabsend badge, and picking one sends without the chooser. Record whether Siri's "Show When Sharing" was on and how many sends it took. If no device appears, find out why before the rest of P-32 ships. |
+| [ ] | GUIDE-02 | BLOCKING | "Send from this phone": shows once right after pairing when the group already has a device to send to, after the notification question and any "Is this phone replacing ...?" alert; a phone that joins first sees it when its first other device arrives. Safari / Chrome / Other apps change step 1 only, and step 1 matches where that iOS version's Safari and Chrome put Share. "Try it now" opens tabsend.org/try in the default browser; "Not now" closes. Opens again from "Show me how", Settings > How to send from this phone, and the reminder. |
+| [ ] | GUIDE-03 | BLOCKING | Home: "To send a link, tap Share in any app and choose Tabsend. Show me how" under "Your devices" while the group has a device to send to, with no way to close it; "Add your computer or another phone ..." while it has none. |
+| [ ] | GUIDE-04 | BLOCKING | Copied link: copy a link in Safari, open Tabsend. "You copied a link" with Apple's Paste button takes the line's place, with **no** "Allow Paste" question and no "pasted from" notice on opening. Paste opens the device picker; a pick sends, Cancel sends nothing. After a send the row stays away until something new is copied. Add a device > Copy link (the app's own setup link) and plain text with no link show no row. |
+| [ ] | GUIDE-05 | BLOCKING | Pin tip: after the first send from the share sheet, the next app open shows "Put Tabsend first" under Add a device, and no "Know someone who'd like Tabsend?" box; "Got it" or the close button removes it for good. Its steps (swipe the row to the end, More, Edit, Favorites) match that iOS version's share sheet. |
+| [ ] | GUIDE-06 | BLOCKING | Reminder: pair with notifications on and never send. 3 days after the step (moved to 10:00 when that falls at night) "Send links from this phone" arrives once; tapping it opens the guide. Second run: pair, then send once from the **share sheet** with the app closed within the 3 days: no reminder ever arrives. Notifications off: no reminder. The device clock may be moved forward to shorten the wait (record it). |
+
 ## 4. Receiving, notifications, and link opening
 
 | Done | ID | Level | Check |

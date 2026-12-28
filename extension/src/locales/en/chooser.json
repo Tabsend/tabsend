@@ -40,24 +40,16 @@
     "description": "Tooltip of the History button at the bottom of the popup. Tabsend is the product name."
   },
   "chooser.row.aria": {
-    "message": "{count, plural, one {Send to {device}} other {Send # tabs to {device}}}{isMain, select, yes {, main} other {}}, {presence}",
-    "description": "Spoken name (for screen readers) of a device row in the popup. {count} is how many tabs a click sends (1 or more). {device} is the device name. {isMain} is “yes” for the main device, otherwise “no”; “yes” adds “, main”. {presence} is a phrase from chooser.row.spoken.online, .offline or .unknown. Example: “Send to Pixel 9, main, online”."
-  },
-  "chooser.row.spoken.online": {
-    "message": "online",
-    "description": "Said at the end of a device row’s spoken name when the device is connected right now. Lowercase, one word if possible. See chooser.row.aria."
+    "message": "{count, plural, one {Send to {device}} other {Send # tabs to {device}}}{isMain, select, yes {, main} other {}}{hasProblem, select, yes {, {problem}} other {}}",
+    "description": "Spoken name (for screen readers) of a device row in the popup. {count} is how many tabs a click sends (1 or more). {device} is the device name. {isMain} is “yes” for the main device, otherwise “no”; “yes” adds “, main”. {hasProblem} is “yes” only when something is wrong with the device, and then {problem} says what: chooser.row.spoken.uninstalled, chooser.row.spoken.notUsed or devices.unreachable.rowStatus. A healthy device gets no status at all. Example: “Send to Pixel 9, main”."
   },
   "chooser.row.spoken.uninstalled": {
     "message": "Tabsend uninstalled",
     "description": "Said at the end of a device row’s spoken name when Google or Apple reported that Tabsend was removed from that phone. See chooser.row.aria."
   },
-  "chooser.row.spoken.offline": {
-    "message": "offline, last seen {ago}",
-    "description": "Said at the end of a device row’s spoken name when the device is not connected. {ago} is a short relative time such as “5m ago”. See chooser.row.aria."
-  },
-  "chooser.row.spoken.unknown": {
-    "message": "status unknown, last seen {ago}",
-    "description": "Said at the end of a device row’s spoken name when Tabsend cannot reach the relay and so does not know whether the device is connected. {ago} is a short relative time such as “5m ago”. See chooser.row.aria."
+  "chooser.row.spoken.notUsed": {
+    "message": "not used in 30 days",
+    "description": "Status after the kind on a popup device row (“Phone · not used in 30 days”), and said at the end of the row’s spoken name, when the device has not been used for more than 30 days. Lowercase, short: the row is narrow. See chooser.row.aria."
   },
   "chooser.row.main": {
     "message": "Main",
@@ -65,27 +57,7 @@
   },
   "chooser.row.sub": {
     "message": "{kind} · {status}",
-    "description": "Second line of a device row in the popup. {kind} is the device kind (devices.kind.phone, .computer or .browser). {status} is one of the chooser.row.status.* messages, or “not connected”, shown in its own colour; the status is kept as it is, so keep {status} in the message. The dot between them is a separator symbol."
-  },
-  "chooser.row.status.online": {
-    "message": "online",
-    "description": "Status on a device row in the popup when the device is connected right now. Lowercase, short."
-  },
-  "chooser.row.status.offline": {
-    "message": "offline · seen {ago}",
-    "description": "Status on a device row in the popup when the device is not connected. {ago} is a short relative time such as “5m ago”. Lowercase, short: the row is narrow."
-  },
-  "chooser.row.status.inactive": {
-    "message": "inactive",
-    "description": "Status on a device row in the popup when the device has been offline for a month or more. Lowercase, one word if possible."
-  },
-  "chooser.row.status.unknown": {
-    "message": "status unknown · seen {ago}",
-    "description": "Status on a device row in the popup when Tabsend cannot reach the relay and so does not know whether the device is connected. {ago} is a short relative time such as “5m ago”. Lowercase, short."
-  },
-  "chooser.row.status.unknownInactive": {
-    "message": "status unknown · inactive",
-    "description": "Status on a device row in the popup when Tabsend cannot reach the relay and the device was last seen a month or more ago. Lowercase, short."
+    "description": "Second line of a device row in the popup, when the device has a problem. {kind} is the device kind (devices.kind.phone, .computer or .browser). {status} is the problem: “uninstalled”, “not connected” or devices.status.notUsed, shown in its own colour; the status is kept as it is, so keep {status} in the message. The dot between them is a separator symbol. A healthy device shows the kind alone."
   },
   "chooser.row.sending": {
     "message": "sending…",

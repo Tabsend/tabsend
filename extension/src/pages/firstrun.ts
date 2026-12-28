@@ -40,7 +40,7 @@ localizePage()
  *     pairing link. The link includes the secret and relay address, so no relay
  *     configuration or group choice is required here.
  *  2. Device screen — create or select the device this browser runs on.
- *  3. Manage screen — the flow ENDS on a real devices surface (list, presence,
+ *  3. Manage screen — the flow ENDS on a real devices surface (list,
  *     rename, remove, pair-another with copy-link), never a dead page.
  */
 
@@ -267,7 +267,19 @@ function renderDeviceList(view: DevicesView): void {
   renderDeviceListRows($('device-list'), view.devices, {
     rename: (dev) => void promptRename(dev.endpointId, dev.label),
     remove: (dev) => void confirmRemove(dev.endpointId, dev.label),
+    keep: (dev) => void keepDevice(dev.endpointId),
   })
+}
+
+/** "Keep" on a "Replaced by Dia 2?" line (P-31 item 5): local only, nothing goes to the relay. */
+async function keepDevice(endpointId: string): Promise<void> {
+  clearError()
+  try {
+    await rpcOk({ type: 'keepDevice', endpointId })
+    await refreshManage({ cached: true })
+  } catch (err) {
+    showError(failureText(err))
+  }
 }
 
 async function promptRename(endpointId: string, current: string): Promise<void> {
@@ -362,14 +374,22 @@ let replacing: ReplaceOffer | null = null
 function renderReplaceOffer(offer: ReplaceOffer): void {
   replacing = offer
   $('replace-title').textContent = t('firstrun.replace.title', { app: offer.appName })
-  $('replace-body').textContent = t('firstrun.replace.body', {
-    old: offer.label,
-    date: monthDayLine(offer.lastSeenAt),
-  })
+  $('replace-body').textContent = replaceBodyText(offer)
   $('replace-confirm').textContent = t('firstrun.replace.confirm', { app: offer.appName })
   $('replace-keep').textContent = t('firstrun.replace.keep')
   $('replace-note').textContent = t('firstrun.replace.note', { app: offer.appName })
   $('replace-offer').classList.add('visible')
+}
+
+/**
+ * The box's body. An entry seen within the day before this browser paired was offered
+ * only because of the name clash (a quick reinstall): "since <today>" would read
+ * oddly, so it says the old one went offline shortly before this browser was set up.
+ */
+function replaceBodyText(offer: ReplaceOffer): string {
+  return offer.recent
+    ? t('firstrun.replace.bodyRecent', { old: offer.label })
+    : t('firstrun.replace.body', { old: offer.label, date: monthDayLine(offer.lastSeenAt) })
 }
 
 function closeReplaceOffer(): void {

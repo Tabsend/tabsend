@@ -192,8 +192,21 @@ own relay, decrypts it, and replaces the text with the link's title and address:
 | payload | `{"aps":{"alert":{"loc-key":"NEW_LINK"},"sound":"default","mutable-content":1}}` | The whole payload, fixed like the silent one. A text key rather than words, so this service holds no English and the phone shows its own language. Nothing in it is about what is waiting. |
 
 When the extension cannot fill it in (it runs out of time, the relay does not answer, or the
-phone has not been unlocked since it restarted and cannot read its keys), the phone shows
-the plain "New link" text, and the app collects the link when it next opens.
+phone has not been unlocked since it restarted and cannot read its keys), it hands iOS the
+push with the words "New link" put in (`LinkNotification.fallbackContent`), and the app
+collects the link when it next opens. The key alone is not enough: iOS turns `NEW_LINK` into
+words only for a push it shows as it came, and an extension that hands the push back bare
+gets iOS's generic "Notification" (seen on iPhone build 854, 2026-11-13; fixed after it).
+
+A phone set to hide previews (Show Previews "When Unlocked" or "Never") shows the app name
+and the word "Notification" on a locked screen, whatever the push says, unless the
+notification's category carries its own words. The app registers the category
+`io.tabsend.link` (placeholder "New link") at every launch and the extension registers it
+before it answers, and the content the extension hands back names it
+(`LinkNotification.category`). The payload above does **not** name the category, so a push the
+extension never touches (it did not run, or iOS dropped its answer) still shows the generic
+word on such a phone. Adding `"category":"io.tabsend.link"` to the payload would close that gap;
+it is a forwarder change and a deploy, not done (`docs/PLANS.md` P-29).
 
 For an Android row the same ring goes to FCM's HTTP v1 API instead
 (`POST /v1/projects/<project>/messages:send`):

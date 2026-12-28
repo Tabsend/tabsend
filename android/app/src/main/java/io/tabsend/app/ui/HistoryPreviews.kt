@@ -23,7 +23,16 @@ import java.util.concurrent.TimeUnit
  * credentials, redirects or pinned-relay headers cross into website traffic. */
 internal object HistoryPreviews {
     /** Says who is asking, as link previews do. OkHttp's default name is refused by many sites. */
-    private val USER_AGENT = "Tabsend/${io.tabsend.app.BuildConfig.VERSION_NAME} (+https://tabsend.org)"
+    private val USER_AGENT = userAgent(io.tabsend.app.BuildConfig.VERSION_NAME)
+
+    /**
+     * The name sent to sites: the version number alone, in plain characters. A Play or CI build's
+     * version name carries a "·" ("0.12.0 (Play 42 · abc123)"), and OkHttp refuses any header with
+     * such a character, so every picture request failed on those builds while local builds, named
+     * "(local dev build)", worked (v0.11.0 to v0.12.0).
+     */
+    internal fun userAgent(versionName: String): String =
+        "Tabsend/${versionName.substringBefore(' ').filter { it in '!'..'~' }} (+https://tabsend.org)"
     /** [retryAt] is set on a failure that may pass (no signal), so it isn't remembered for good. */
     data class Preview(val title: String?, val image: Bitmap?, val retryAt: Long = 0L, val icon: Boolean = false)
 

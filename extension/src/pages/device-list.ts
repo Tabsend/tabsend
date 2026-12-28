@@ -1,6 +1,6 @@
 import { t } from '../lib/i18n'
 import type { DeviceRow, RpcRequest } from '../lib/model'
-import { unreachableCopy } from '../lib/strings'
+import { monthDayLine, unreachableCopy } from '../lib/strings'
 
 /**
  * The group's device list, with Rename and Remove on each row. Shared by the
@@ -12,6 +12,8 @@ import { unreachableCopy } from '../lib/strings'
 export interface DeviceListActions {
   rename: (dev: DeviceRow) => void
   remove: (dev: DeviceRow) => void
+  /** "Keep" on a "Replaced by Dia 2?" line: hide it on this browser (P-31 item 5). */
+  keep: (dev: DeviceRow) => void
 }
 
 export type DeviceRowAction = 'rename' | 'remove'
@@ -39,15 +41,57 @@ export function removeIfConfirmed(
   return { type: 'removeEndpoint', endpointId: dev.endpointId }
 }
 
-export function deviceSubline(
-  dev: Pick<DeviceRow, 'isSelf' | 'presenceLabel' | 'uninstalled'>,
-): string {
-  // Google or Apple proved Tabsend uninstalled there (P-31 item 3): said instead of
-  // presence, in red, beside the row's Remove (owner's pick B, 2026-11-09).
+/**
+ * The row's second line, or '' for none. It names a problem and nothing else
+ * (owner ruling 2026-11-12): the relay cannot know whether a closed phone will get
+ * a tab, so "online", "offline" and "last seen" claimed more than anyone knows.
+ */
+export function deviceSubline(dev: Pick<DeviceRow, 'isSelf' | 'stale' | 'uninstalled'>): string {
+  // Google or Apple proved Tabsend uninstalled there (P-31 item 3): said in red,
+  // beside the row's Remove (owner's pick B, 2026-11-09).
   if (dev.uninstalled) return unreachableCopy.uninstalledStatus
-  return dev.isSelf
-    ? t('devices.list.thisBrowser', { presence: dev.presenceLabel })
-    : dev.presenceLabel
+  if (dev.isSelf) return t('devices.list.thisBrowser')
+  if (dev.stale) return t('devices.status.notUsed')
+  return ''
+}
+
+/**
+ * "Replaced by Dia 2? Not online since October 30.", or '' for none (PLANS.md P-31
+ * item 5). Shown on the OLD entry's row; its buttons are the row's own Remove (with
+ * its confirm) and Keep, which only hides the line here. Never on this browser's row.
+ */
+export function replacedLine(dev: Pick<DeviceRow, 'isSelf' | 'replacedBy'>): string {
+  if (dev.isSelf || !dev.replacedBy) return ''
+  return t('devices.replaced.line', {
+    new: dev.replacedBy.name,
+    date: monthDayLine(dev.replacedBy.lastSeenAt),
+  })
+}
+
+function replacedBlock(dev: DeviceRow, line: string, actions: DeviceListActions): HTMLElement {
+  const box = document.createElement('div')
+  box.className = 'dev-replaced'
+  const text = document.createElement('div')
+  text.className = 'dev-sub'
+  text.textContent = line
+  box.append(text)
+  const buttons = document.createElement('div')
+  buttons.className = 'dev-replaced-actions'
+  const remove = document.createElement('button')
+  remove.type = 'button'
+  remove.className = 'linkish'
+  remove.textContent = t('common.remove')
+  remove.setAttribute('aria-label', t('devices.list.removeAria', { device: dev.label }))
+  remove.addEventListener('click', () => actions.remove(dev))
+  const keep = document.createElement('button')
+  keep.type = 'button'
+  keep.className = 'linkish'
+  keep.textContent = t('devices.replaced.keep')
+  keep.setAttribute('aria-label', t('devices.replaced.keepAria', { device: dev.label }))
+  keep.addEventListener('click', () => actions.keep(dev))
+  buttons.append(remove, keep)
+  box.append(buttons)
+  return box
 }
 
 export function renderDeviceList(
@@ -59,8 +103,10 @@ export function renderDeviceList(
   for (const dev of devices) {
     const li = document.createElement('li')
 
+    // A red marker for an uninstalled phone only. Every other row keeps the empty
+    // slot, so the names stay in one column.
     const dot = document.createElement('span')
-    dot.className = `dot ${dev.uninstalled ? 'broken' : !dev.presenceKnown ? 'unknown' : dev.online ? 'online' : 'offline'}`
+    dot.className = dev.uninstalled ? 'dot broken' : 'dot'
     li.append(dot)
 
     const main = document.createElement('div')
@@ -68,10 +114,16 @@ export function renderDeviceList(
     const label = document.createElement('div')
     label.className = 'dev-label'
     label.textContent = dev.label
-    const sub = document.createElement('div')
-    sub.className = dev.uninstalled ? 'dev-sub broken' : 'dev-sub'
-    sub.textContent = deviceSubline(dev)
-    main.append(label, sub)
+    main.append(label)
+    const subline = deviceSubline(dev)
+    if (subline) {
+      const sub = document.createElement('div')
+      sub.className = dev.uninstalled ? 'dev-sub broken' : 'dev-sub'
+      sub.textContent = subline
+      main.append(sub)
+    }
+    const replaced = replacedLine(dev)
+    if (replaced) main.append(replacedBlock(dev, replaced, actions))
     li.append(main)
 
     const row = document.createElement('div')

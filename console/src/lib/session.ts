@@ -25,6 +25,7 @@ const KEYRING_KEY = 'tabsend.console.keyring.v1'
 const NEW_DEVICES_KEY = 'tabsend.console.newdevices.v1'
 const PAIRING_VOUCH_KEY = 'tabsend.console.pairingvouch.v1'
 const GROUP_RESET_KEY = 'tabsend.console.groupreset.v1'
+const KEPT_KEY = 'tabsend.console.kept.v1'
 
 /** localStorage-backed KV in a browser; an in-memory bag elsewhere (tests/SSR). */
 export function defaultKv(): KeyValue {
@@ -90,6 +91,7 @@ export function clearSession(kv: KeyValue = defaultKv()): void {
   kv.removeItem(NEW_DEVICES_KEY)
   kv.removeItem(PAIRING_VOUCH_KEY)
   kv.removeItem(GROUP_RESET_KEY)
+  kv.removeItem(KEPT_KEY)
 }
 
 /**
@@ -182,6 +184,33 @@ export function saveDismissedGroupReset(
   kv: KeyValue = defaultKv(),
 ): void {
   kv.setItem(GROUP_RESET_KEY, JSON.stringify({ selfId, dismissedFor: requestedAt }))
+}
+
+/**
+ * The old entries the user answered "Keep" for on a "Replaced by Dia 2?" row line
+ * (PLANS.md P-31 item 5), for one pairing. Local only: nothing goes to the relay.
+ * Unreadable, or kept for another pairing, reads as none: the line shows again.
+ */
+export function loadKeptDevices(selfId: string, kv: KeyValue = defaultKv()): string[] {
+  const raw = kv.getItem(KEPT_KEY)
+  if (!raw) return []
+  try {
+    const parsed = JSON.parse(raw) as { selfId?: unknown; ids?: unknown }
+    if (
+      parsed.selfId === selfId &&
+      Array.isArray(parsed.ids) &&
+      parsed.ids.every((id) => typeof id === 'string')
+    ) {
+      return parsed.ids as string[]
+    }
+  } catch {
+    // unreadable: the line shows again
+  }
+  return []
+}
+
+export function saveKeptDevices(selfId: string, ids: string[], kv: KeyValue = defaultKv()): void {
+  kv.setItem(KEPT_KEY, JSON.stringify({ selfId, ids }))
 }
 
 /**

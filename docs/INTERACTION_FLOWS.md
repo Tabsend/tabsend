@@ -131,16 +131,16 @@ The "chooser" has one rich implementation (toolbar popup in Chooser mode; the ho
 │  Send to…                   ⚙︎  │   header (⚙ = options)
 │  [ 🔎 search… ]                 │   search: appears when targets > 7
 ├────────────────────────────────┤
-│  ★ ▸ 🖥  Chrome · Work      ●   │   primary/pinned, online (● green)
-│    ▸ 🦊  Firefox · Dev      ●   │   recent (MRU), online
-│    ▸ 📱  Pixel · Phone      ○   │   offline (○ grey) — "last seen 2h"
-│    ▸ 🖥  Edge · Laptop      ○   │
+│  ★ ▸ 🖥  Chrome · Work          │   primary/pinned
+│    ▸ 🦊  Firefox · Dev          │   recent (MRU)
+│    ▸ 📱  Pixel · Phone          │   no status: nothing is wrong
+│    ▸ 🖥  Edge · Laptop          │   "Not used in 30 days"       
 ├────────────────────────────────┤
 │  ⏳ 1 waiting for Pixel · Phone │   pending row — only when non-empty
 └────────────────────────────────┘
 ```
 
-- **Row:** device glyph + label + presence dot. Pinned/primary carries a ★. Offline rows show relative "last seen" on the row or hover.
+- **Row:** device glyph + label. Pinned/primary carries a ★. A status line appears only for a problem ("Uninstalled", "Paused", "Not used in 30 days"); there is no presence dot and no "online", "offline" or "last seen" (DECISIONS 0006, amendment 2026-11-12).
 - **Ordering:** pinned/primary → MRU recents → the rest alphabetical [0002].
 - **Search:** input appears only when the list is long (> 7, configurable) to keep the common case chromeless.
 - **Keyboard:** `↑/↓` move highlight, `Enter` sends to highlight, `Esc` closes, typing filters, `Tab` reaches search. **Primary is pre-highlighted** so `Enter` is an instant send — this is the Chooser-mode fast path.
@@ -166,19 +166,18 @@ The anatomy in §3.1. Pick a target → send → toast. No confirm dialog, no pr
 
 ### 3.5 State — offline / queued targets *inside* the chooser
 
-Presence is **non-gating** [0001]: offline targets render with a grey dot and "last seen" but are fully selectable. Selecting one is a normal send; the difference is only in the resulting toast (§4) and the fact that the durable queue holds it until the target wakes (PRD §6.1). No warning, no "are you sure" — sending to an asleep browser is a supported, first-class action, not an error.
+Presence is **non-gating** [0001] and, since 2026-11-12, **not shown** (DECISIONS 0006, amendment 2026-11-12): a closed device looks like any other row. Selecting one is a normal send; the durable queue holds it until the target wakes (PRD §6.1), and History says when it arrived. No warning, no "are you sure" — sending to an asleep browser is a supported, first-class action, not an error.
 
 ### 3.6 In-flight, sent, and error states
 
 - **In-flight:** selection shows a check almost immediately and the popup closes — never block the UI on the network round-trip. The `send` is fire-and-confirm; the toast reports the outcome a beat later.
-- **Sent (online):** toast "Sent to Chrome · Work" (§4).
-- **Sent (queued):** toast reflects the offline target (§4, Q2 decision).
+- **Sent:** toast "Sent to Chrome · Work" (§4), whether or not the target is open (DECISIONS 0006, amendment 2026-11-12).
 - **Source offline** (this browser can't reach the relay): the send is held in a **local outbound queue** and retried on reconnect; toast "No connection — will send when you're back online." (See the two-queue model, §5.)
 - **Hard error** (relay rejects / endpoint unlinked): toast "Couldn't send — check Tabsend is still linked" → tapping opens the console/re-pair. Rare; distinct copy so it's diagnosable.
 
 ### 3.7 Multi-target send (P1)
 
-PRD Should-have. The chooser gains a light multi-select affordance (a "Select multiple" toggle, or `⌘/Ctrl`-click to accumulate); picking several then **Send** fans out, encrypting **per target key** [0005]. Single-select stays the default and the fast path — multi-select is a mode you enter, never the thing in your way. Toast: "Sent to 3 devices" (or "Sent to 3 devices — 1 opens when it wakes" if any were offline).
+PRD Should-have. The chooser gains a light multi-select affordance (a "Select multiple" toggle, or `⌘/Ctrl`-click to accumulate); picking several then **Send** fans out, encrypting **per target key** [0005]. Single-select stays the default and the fast path — multi-select is a mode you enter, never the thing in your way. Toast: "Sent to 3 devices".
 
 ### 3.8 Pending / queued surfacing — the Q2 decision
 
@@ -187,6 +186,8 @@ PRD Should-have. The chooser gains a light multi-select affordance (a "Select mu
 - **(A) Quiet, honest note.** Same single toast as any send, but its *text* reflects target state: online → "Sent to Chrome · Work"; offline → "Sent to Chrome · Work — opens when it wakes." Costs nothing extra (the client already knows presence — it draws the dots), and it pre-empts the one moment a user could think it failed: sending to an asleep browser and not seeing it appear.
 - **(B) Fully invisible.** Identical toast regardless of state. Maximally quiet, but risks the *silent-surprise* failure — the exact "did it even send?" feeling of flaky Send-Tab-to-Device that this product exists to beat. Trades away trust to save one clause of text.
 - **(C) Distinct queued UI.** A standing "Queued" state + pending-items view in the popup. Most transparent, but a standing panel is "a dashboard to babysit" — against the invisible-utility principle — and it's real surface area to build and maintain.
+
+**Superseded 2026-11-12 (DECISIONS 0006, amendment 2026-11-12):** the toast is now B (always "Sent to X"); the conditional `⏳` row below stays. The original recommendation follows.
 
 **Recommendation (baked into this spec, trivially flipped):** **A, plus a restrained slice of C.** Use the honest toast for delivery feedback, and surface pending items **only inside the chooser and only when the queue is non-empty** — the slim `⏳ 1 waiting for Pixel · Phone` row in §3.1 that vanishes when it drains. This threads both principles: **invisible when nothing is pending, honest the instant something is.** No separate destination, no standing dashboard. If you'd rather go pure-A (drop even the conditional row) or pure-B, it's a one-line change — the toast copy and the optional row are independent switches.
 
@@ -202,11 +203,9 @@ Mis-send safety is **toast-only, no undo** (Q3 decision): every send confirms wi
 
 | Outcome | Toast |
 |---|---|
-| Sent, target online | `Sent to Chrome · Work` |
-| Sent, target offline/asleep | `Sent to Chrome · Work — opens when it wakes` |
+| Sent (target open or not) | `Sent to Chrome · Work` |
 | Quick-send to primary | `Sent to Chrome · Work` *(primary; no extra chrome)* |
-| Multi-target, all online | `Sent to 3 devices` |
-| Multi-target, some offline | `Sent to 3 devices — 1 opens when it wakes` |
+| Multi-target | `Sent to 3 devices` |
 | Source offline (outbound queued) | `No connection — will send when you're back online` |
 | No devices yet (blind-fire/hotkey) | `No devices yet — pair one to start sending` → opens onboarding |
 | Hard error (unlinked/rejected) | `Couldn't send — check Tabsend is still linked` → opens console |
@@ -440,17 +439,17 @@ Defaults are chosen so a user who never opens settings gets the quiet, [0001]-fa
 
 ## 8. Accessibility
 
-Keyboard-first chooser (§3.1): full arrow/Enter/Esc/type-to-filter operation, visible focus ring, primary pre-focused. Rows are buttons with accessible names (`"Send to Chrome · Work, online"` / `"…, offline, last seen 2 hours ago"`) so screen readers announce target **and** status. Presence dots are never the *only* signal — status is in the accessible name and (on offline rows) the visible "last seen" text, so color-blind and SR users lose nothing. Toasts use a polite live region; the badge fallback sets a descriptive title. Target contrast: WCAG AA for text and the dot against both light and dark toolbars (the toolbar glyph already ships as `currentColor` monochrome, PRD §5A).
+Keyboard-first chooser (§3.1): full arrow/Enter/Esc/type-to-filter operation, visible focus ring, primary pre-focused. Rows are buttons with accessible names (`"Send to Chrome · Work"`, plus a problem when there is one: `"…, not used in 30 days"`, `"…, uninstalled"`) so screen readers hear exactly what sighted users read. Colour is never the only signal: every problem is a word on the row. Toasts use a polite live region; the badge fallback sets a descriptive title. Target contrast: WCAG AA for text against both light and dark toolbars (the toolbar glyph already ships as `currentColor` monochrome, PRD §5A).
 
 ## 9. Edge-case & failure matrix
 
 | Situation | What the user experiences |
 |---|---|
-| Send to offline target | Normal pick; toast "…— opens when it wakes"; delivered on wake within TTL (§5). |
+| Send to a closed target | Normal pick; toast "Sent to …"; delivered on wake within TTL (§5); History shows when it arrives. |
 | Source browser offline | Toast "No connection — will send when you're back online"; auto-retried (§5). |
 | Restricted page (`chrome://`, Web Store, PDF) | Send still works; confirmation degrades to badge ✓ instead of in-page toast (§4). |
 | Duplicate/re-send same link | Idempotent by message ID [PRD §6.1] — no double tab. |
-| Target reinstalled (stale endpoint) | Old endpoint shows offline, then is pruned by last-seen [0004]; send to the new one. |
+| Target reinstalled (stale endpoint) | Old endpoint goes quiet (later "Not used in 30 days" or "Uninstalled"), then is pruned by last-seen [0004]; send to the new one. |
 | Only one endpoint total | Toolbar/hotkey open a one-row chooser needing an explicit click; context menu and Quick-send still send direct (§2.7, `n=1`). |
 | Zero endpoints | Every surface routes to onboarding, never a silent no-op (§3.2). |
 | Link menu on a bare URL | Sends the link; title falls back to link text/hostname, favicon best-effort (§2.3). |

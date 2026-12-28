@@ -1003,3 +1003,90 @@ describe('/admin/status reports suspension relay-wide', () => {
     expect(after.body.groups).toMatchObject({ count: 2, suspended: 1 })
   })
 })
+
+describe('provisioning API: links still waiting for their device (PLANS P-33)', () => {
+  const HOUR = 60 * 60 * 1000
+  interface WaitingBody {
+    links: { from: string | null; to: string; sentAt: string }[]
+    total: number
+  }
+  const waitingOf = (groupId: string, after: string, before: string) =>
+    http.get<WaitingBody>(
+      server.baseUrl,
+      `/admin/provisioning/groups/${groupId}/waiting?after=${encodeURIComponent(after)}&before=${encodeURIComponent(before)}`,
+      TOKEN,
+    )
+  const send = async (from: string, id: string, to: { endpointId: string; e2ePubkey: string }) => {
+    const res = await http.post<SendResponse>(
+      server.baseUrl,
+      '/v1/messages',
+      { items: [{ id, targetEndpointId: to.endpointId, envelope: envelopeFor(to.e2ePubkey) }] },
+      from,
+    )
+    expect(res.body.accepted).toEqual([id])
+  }
+
+  it('names the devices and time of a link nobody picked up, and nothing else', async () => {
+    server = await startHosted()
+    const groupId = await createGroup(server.baseUrl)
+    const first = await mintFirstLink(server.baseUrl, groupId)
+    const mac = await register(server.baseUrl, {
+      pairingCode: pairingCodeFromLink(first.link),
+      label: 'Chrome · Mac',
+    })
+    const phone = await register(server.baseUrl, {
+      pairingCode: await mintPairingFromDevice(server.baseUrl, mac.token),
+      label: 'Pixel 8',
+      kind: 'mobile',
+    })
+    const tablet = await register(server.baseUrl, {
+      pairingCode: await mintPairingFromDevice(server.baseUrl, mac.token),
+      label: 'iPad',
+      kind: 'mobile',
+    })
+    const sentAt = server.clock.now().toISOString()
+    await send(mac.token, 'to-phone', phone)
+    await send(mac.token, 'to-tablet', tablet)
+    // The tablet collects its link: it arrived, so it is not waiting.
+    await http.get(server.baseUrl, '/v1/messages?pending=1', tablet.token)
+    server.clock.advance(36 * HOUR)
+    const now = server.clock.now().toISOString()
+
+    const res = await waitingOf(groupId, '1970-01-01T00:00:00.000Z', now)
+    expect(res.status).toBe(200)
+    expect(res.body).toEqual({
+      total: 1,
+      links: [{ from: 'Chrome · Mac', to: 'Pixel 8', sentAt }],
+    })
+    const serialised = JSON.stringify(res.body)
+    expect(serialised).not.toContain(phone.endpointId)
+    expect(serialised).not.toContain('to-phone')
+
+    // Outside the window: nothing. A window that ends before the send: nothing.
+    expect((await waitingOf(groupId, now, now)).body.total).toBe(0)
+    expect(
+      (await waitingOf(groupId, '1970-01-01T00:00:00.000Z', '2000-01-01T00:00:00.000Z')).body.total,
+    ).toBe(0)
+
+    // Expired: no longer waiting (it is "Never arrived" on the devices).
+    server.clock.advance(7 * 24 * HOUR)
+    expect((await waitingOf(groupId, '1970-01-01T00:00:00.000Z', now)).body.total).toBe(0)
+  })
+
+  it('refuses a window that is not two dates, and 404s for a group that is not there', async () => {
+    server = await startHosted()
+    const groupId = await createGroup(server.baseUrl)
+    const bad = await http.get<ApiError>(
+      server.baseUrl,
+      `/admin/provisioning/groups/${groupId}/waiting?after=yesterday&before=now`,
+      TOKEN,
+    )
+    expect(bad.status).toBe(400)
+    const gone = await waitingOf(
+      'no-such-group',
+      '1970-01-01T00:00:00.000Z',
+      '2000-01-01T00:00:00.000Z',
+    )
+    expect(gone.status).toBe(404)
+  })
+})

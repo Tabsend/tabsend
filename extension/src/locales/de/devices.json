@@ -25,13 +25,22 @@
     "message": "{device} umbenennen"
   },
   "devices.list.thisBrowser": {
-    "message": "Dieser Browser · {presence}"
+    "message": "Dieser Browser"
   },
   "devices.listed.message": {
     "message": "{count, plural, one {Das Gerät, mit dem du gekoppelt hast, hat es nicht aufgeführt. Falls es nicht dir gehört, entferne es in Tabsend.} other {{devices}. Das Gerät, mit dem du gekoppelt hast, hat sie nicht aufgeführt. Falls dir eines davon nicht gehört, entferne es in Tabsend.}}"
   },
   "devices.listed.title": {
     "message": "{count, plural, one {{device} ist in deiner Gruppe} other {# Geräte sind in deiner Gruppe}}"
+  },
+  "devices.replaced.keep": {
+    "message": "Behalten"
+  },
+  "devices.replaced.keepAria": {
+    "message": "{device} behalten"
+  },
+  "devices.replaced.line": {
+    "message": "Ersetzt durch {new}? Nicht online seit {date}."
   },
   "devices.reset.alertMessage": {
     "message": "Am {date} hat jemand beantragt, alle deine Geräte zu entfernen. Öffne Tabsend, um das zu stoppen."
@@ -59,6 +68,9 @@
   },
   "devices.reset.title": {
     "message": "Jemand hat darum gebeten, alle deine Geräte zu entfernen"
+  },
+  "devices.status.notUsed": {
+    "message": "Seit 30 Tagen nicht benutzt"
   },
   "devices.uninstalled.rowStatus": {
     "message": "deinstalliert"

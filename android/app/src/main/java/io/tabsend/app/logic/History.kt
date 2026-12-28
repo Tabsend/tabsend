@@ -210,9 +210,23 @@ object History {
                 image = item.image,
             )
         }
-        return (fromRelay + fromInbox)
-            .sortedByDescending { parseIsoMillis(it.at) ?: 0L }
-            .take(max)
+        return withoutResent(
+            (fromRelay + fromInbox).sortedByDescending { parseIsoMillis(it.at) ?: 0L },
+        ).take(max)
+    }
+
+    /**
+     * Drop a tab that never arrived once a newer row carries the same link: Send again settled it. Rows are newest first.
+     */
+    fun withoutResent(rows: List<HistoryRow>): List<HistoryRow> {
+        val sentLater = HashSet<String>()
+        return rows.filter { row ->
+            val url = row.url
+            val mine = url != null
+            if (mine && row.delivery == Delivery.NEVER_ARRIVED && sentLater.contains(url)) return@filter false
+            if (mine) sentLater.add(url!!)
+            true
+        }
     }
 
     /**

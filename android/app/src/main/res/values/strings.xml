@@ -427,25 +427,23 @@
     <!-- Home: section labels (shown uppercase by the style, written in sentence case). -->
     <string name="section_this_phone">This phone</string>
 
-    <!-- Device rows (home screen and share chooser): "Kind · status". %1$s is the kind
-         (Phone, Browser, Console), %2$s the status word. -->
+    <!-- Device rows (home screen and share chooser): "Kind · problem", shown only when something
+         is wrong with the device. %1$s is the kind (Phone, Browser, Console, or This phone), %2$s
+         the problem word (Uninstalled, Paused, Not used in 30 days). -->
     <string name="device_detail">%1$s · %2$s</string>
     <string name="device_kind_phone">Phone</string>
     <string name="device_kind_browser">Browser</string>
     <!-- The console is a web page that joins the group as a device of its own and never sends. -->
     <string name="device_kind_console">Console</string>
-    <string name="device_status_online">Online</string>
-    <string name="device_status_offline">Offline</string>
-    <!-- Presence can't be claimed: the list is painted from a cache too old to trust. -->
-    <string name="device_status_unknown">Status unknown</string>
-    <!-- Offline past the 30-day horizon; still a valid target. -->
-    <string name="device_status_inactive">Inactive</string>
+    <!-- Second part of a device row's line, after "Phone" or "Browser": the device has not been
+         open for more than 30 days. Links can still be sent to it. Not a count: always 30. -->
+    <string name="device_status_not_used">Not used in 30 days</string>
     <!-- Google or Apple reported that Tabsend was removed from this phone (PLANS P-31). Shown in
          red, next to a Remove button on the row; links can't be sent to it. -->
     <string name="device_status_uninstalled">Uninstalled</string>
     <string name="device_this_phone">This phone</string>
     <!-- Second part of a device row\'s line, after "Phone", "Browser" or "This phone", once the free
-         trial ended and sending is paused. It takes the place of Online and Offline. -->
+         trial ended and sending is paused. -->
     <string name="device_status_paused">Paused</string>
     <!-- The primary device's label (replaces the old star). -->
     <string name="device_main">Main</string>
@@ -482,9 +480,6 @@
     <string name="stand_in_your_device">your device</string>
     <!-- Notification headline: a tab is held on this phone. %1$s is the device's name. -->
     <string name="send_notice_waiting">Waiting to send to %1$s</string>
-    <!-- Reference wording from the first copy table (INTERACTION_FLOWS §4); shown by no screen
-         today. %1$s is the device's name. -->
-    <string name="send_sent_offline">Sent to %1$s — opens when it wakes</string>
     <string name="send_source_offline">No connection — will send when you\'re back online</string>
     <!-- Pop-up when the share sheet is used before this phone is paired. -->
     <string name="send_no_devices">No devices yet — pair one to start sending</string>
@@ -693,6 +688,19 @@
     <string name="replace_offer_keep_both">Keep both</string>
     <!-- Small line under the text. %1$s is the old entry's full name, which this phone takes. -->
     <string name="replace_offer_note">This phone takes the name %1$s. The old one is removed from your devices.</string>
+    <!-- Used instead of replace_offer_body when the old entry was online earlier today (a quick
+         reinstall). %1$s is the old entry's full name, shown in curly quotes. -->
+    <string name="replace_offer_body_recent">“%1$s” went offline shortly before this phone was set up. If Tabsend was reinstalled here, replace it so links come to this phone.</string>
+
+    <!-- "Replaced by …?" (PLANS.md P-31 item 5): a quiet line under an old device's name in the
+         device list, when a newer device with the same name seems to have replaced it. -->
+    <!-- %1$s is the newer device's name without the computer part, e.g. "Dia 2". %2$s is the day
+         the old one was last online, a short date such as "Nov 5". -->
+    <string name="replaced_by_line">Replaced by %1$s? Not online since %2$s.</string>
+    <!-- Small button next to Remove: hides the line on this phone and changes nothing else. Keep it short. -->
+    <string name="replaced_by_keep">Keep</string>
+    <!-- Spoken name of that button. %1$s is the old device's full name. -->
+    <string name="replaced_by_keep_for">Keep %1$s</string>
 
     <!-- Help Tabsend (P-22). Home, under the device list: a small card that asks, once a year at most,
          whether the person would share the app. The dad is the app's maker; keep the first person
@@ -727,4 +735,78 @@
     <string name="feedback_no_mail_app">No email app found. Write to contact@tabsend.org.</string>
     <!-- Pop-up when no app can open the store page. -->
     <string name="rate_page_failed">Couldn\'t open the store page.</string>
+
+    <!-- ===== How to send from this phone (PLANS.md P-32). The same words as the iPhone where the
+         phones agree; the share sheet and its buttons are Android's own. ===== -->
+    <!-- Title of the full-screen step shown once after pairing, and from "Show me how". -->
+    <string name="guide_title">Send from this phone</string>
+    <!-- The line under that title. -->
+    <string name="guide_subtitle">Any app with a Share button can send a link to your devices.</string>
+    <!-- Spoken name of the three tabs that pick the app the steps are for. -->
+    <string name="guide_tabs_label">Where you\'re sending from</string>
+    <!-- A tab: the browser Chrome, a product name. -->
+    <string name="guide_tab_chrome" translatable="false">Chrome</string>
+    <!-- A tab: the browser Samsung Internet, shortened to fit; read aloud as guide_tab_samsung_spoken. -->
+    <string name="guide_tab_samsung" translatable="false">Samsung</string>
+    <string name="guide_tab_samsung_spoken" translatable="false">Samsung Internet</string>
+    <!-- A tab: any app that is not one of the two browsers. -->
+    <string name="guide_tab_other">Other apps</string>
+    <!-- Step 1 on the Chrome tab. ⋮ is Chrome's menu button, drawn as it looks; "Share" is the menu item's name. -->
+    <string name="guide_step1_chrome">In Chrome, tap ⋮ at the top right, then Share.</string>
+    <!-- Step 1 on the Samsung tab. ≡ is Samsung Internet's menu button, drawn as it looks. -->
+    <string name="guide_step1_samsung">In Samsung Internet, tap ≡ at the bottom right, then Share.</string>
+    <!-- Step 1 on the "Other apps" tab. -->
+    <string name="guide_step1_other">Find Share in the app. It\'s often under ⋮ or in a menu.</string>
+    <!-- Step 2 on every tab. The badge is Tabsend's small icon on a device in the share sheet's top row. -->
+    <string name="guide_step2">Choose Tabsend, or one of your devices with the Tabsend badge.</string>
+    <!-- Step 3 on every tab. -->
+    <string name="guide_step3">Pick the device to send to.</string>
+    <!-- Spoken description of the small drawing of a share sheet on the step. -->
+    <string name="guide_picture_label">A share sheet, simplified</string>
+    <!-- Under the drawing's row of devices. -->
+    <string name="guide_picture_caption">Your devices can show up here, with the Tabsend badge.</string>
+    <!-- Example names of two devices in the drawing: a browser, then the computer it runs on. -->
+    <string name="guide_picture_device_mac">Dia · MacBook</string>
+    <string name="guide_picture_device_pc">Firefox · Work PC</string>
+    <!-- The example address in the drawing's page preview. -->
+    <string name="guide_picture_url" translatable="false">example.com/recipe</string>
+    <!-- Button: opens tabsend.org/try in the phone's browser, a page to practise a send on. -->
+    <string name="guide_try">Try it now</string>
+    <!-- Button: closes the step. -->
+    <string name="guide_not_now">Not now</string>
+    <!-- The practice page "Try it now" opens. Not a sentence: the German app opens the German
+         page, https://tabsend.org/de/try?from=app. Keep ?from=app (it is counted). -->
+    <string name="guide_try_url">https://tabsend.org/try?from=app</string>
+    <!-- Pop-up when no browser opened the practice page. -->
+    <string name="guide_try_failed">No browser opened. Visit tabsend.org/try on this phone to try a send.</string>
+    <!-- Home, under "Your devices". %1$s is a small Share icon drawn before the word Share. Followed by guide_show_me_how. -->
+    <string name="send_reminder">To send a link, tap %1$s Share in any app and choose Tabsend.</string>
+    <!-- The link at the end of send_reminder; opens the "Send from this phone" step. -->
+    <string name="guide_show_me_how">Show me how</string>
+    <!-- Settings, under "This phone": opens the "Send from this phone" step. -->
+    <string name="guide_settings_row">How to send from this phone</string>
+    <!-- Home card while the clipboard holds a link, in the place of send_reminder: its title. -->
+    <string name="copied_title">You copied a link</string>
+    <!-- The copied-link card's second line. -->
+    <string name="copied_body">Send it to one of your devices.</string>
+    <!-- The copied-link card's button: reads the clipboard and asks which device. -->
+    <string name="copied_send">Send it</string>
+    <!-- Pop-up when, at the tap, the clipboard no longer holds a web address. -->
+    <string name="copied_gone">There\'s no link on the clipboard any more.</string>
+    <!-- Home card, once, after the first send: its title. -->
+    <string name="pin_tip_title">Put Tabsend first</string>
+    <!-- The card's text. "Pin" is the item Android shows when you press and hold an app in the share sheet. -->
+    <string name="pin_tip_body">Press and hold Tabsend in the share sheet, then tap Pin. It stays at the front from then on.</string>
+    <!-- The card's button; closes it for good. -->
+    <string name="pin_tip_got_it">Got it</string>
+    <!-- Spoken label of the card's X button; closes it for good. -->
+    <string name="pin_tip_close">Close tip</string>
+    <!-- Name of the notification channel for the one reminder, shown in Android's settings. -->
+    <string name="channel_tips_name">Tips</string>
+    <!-- Its description in Android's settings. -->
+    <string name="channel_tips_desc">One reminder of how to send links from this phone</string>
+    <!-- The one reminder, 3 days after pairing, only if this phone has sent nothing: its title. -->
+    <string name="reminder_title">Send links from this phone</string>
+    <!-- The reminder's text. A tap opens the "Send from this phone" step. -->
+    <string name="reminder_body">In any app, tap Share and choose Tabsend. Tap to see how.</string>
 </resources>

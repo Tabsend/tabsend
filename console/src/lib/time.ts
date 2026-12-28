@@ -26,7 +26,7 @@ const DAY = 24 * HOUR
 
 /**
  * Compact, calm relative time ("just now", "3m ago", "2h ago", "5d ago"). Used for
- * "last seen" on offline rows and "sent" on history entries. Honest and quiet —
+ * "sent" on history entries. Honest and quiet —
  * no false precision, no "online" implied by a fresh timestamp (presence is a
  * separate, server-derived signal).
  */

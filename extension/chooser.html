@@ -102,11 +102,9 @@
         font-size: 13px;
         color: var(--muted);
       }
-      /* The status words carry presence now (no dot): green only when the relay
-         says online right now; "status unknown" when the snapshot is too old to
-         claim anything (see policy.ts). */
-      .last-seen.online { color: var(--success); font-weight: 600; }
-      /* A device the relay no longer has (P-20): its card above says what to do. */
+      /* A row names a problem and nothing else: no presence (owner ruling
+         2026-11-12). Red for a device the relay no longer has (P-20; its card
+         above says what to do) or an uninstalled phone (P-31). */
       .last-seen.broken { color: var(--danger); font-weight: 600; }
       /* The clicked row, while the send is in flight. A disabled button only
          dims, which on a slow relay reads as a missed click; this keeps the row

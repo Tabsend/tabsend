@@ -30,6 +30,7 @@ import {
   scheduleGroupReset,
   setGroupService,
   setGroupSuspended,
+  waitingLinks,
 } from '../tenancy'
 import { iso } from '../time'
 import { asObject } from '../validate'
@@ -39,9 +40,10 @@ import { ringDoorbell } from '../wake'
  * `/admin/provisioning/*` — the authenticated surface the CONTROL PLANE calls
  * [0031] (HOSTED_PLAN §4.2).
  *
- * WHAT THIS IS. Seven operations on one group: create it, mint its first pairing link,
+ * WHAT THIS IS. A handful of operations on one group: create it, mint its first pairing link,
  * set its caps, read its usage, suspend or resume it, schedule or cancel a reset that
- * waits (P-18 item 12), delete it. That is the whole of what a hosted signup, a billing
+ * waits (P-18 item 12), delete it, and list the links still waiting for a device (P-33,
+ * the one read that names devices). That is the whole of what a hosted signup, a billing
  * webhook, a lost-devices reset and an account deletion need from the relay.
  * The commercial policy that decides WHEN to call any of them — which cap for which
  * price, who gets provisioned, when somebody is cut off — is not here and never will
@@ -185,6 +187,13 @@ function readCapPatch(body: Record<string, unknown>): GroupCapOverrides {
     patch[field] = value
   }
   return patch
+}
+
+/** A query parameter that must be an ISO instant; answered in the relay's own form. */
+function readInstant(value: unknown, name: string): string {
+  const parsed = typeof value === 'string' ? Date.parse(value) : Number.NaN
+  if (Number.isNaN(parsed)) fail('invalid_request', `${name} must be an ISO date and time.`)
+  return iso(new Date(parsed))
 }
 
 /**
@@ -563,6 +572,25 @@ export function registerProvisioningRoutes(app: FastifyInstance, ctx: AppContext
         )
         if (!usage) fail('not_found', 'No such group on this relay.')
         return usage
+      },
+    )
+
+    // GET /admin/provisioning/groups/:id/waiting?after=&before= — the links sent in that
+    // window that have not reached their device yet (PLANS P-33). The one read here that
+    // names devices (owner, 2026-11-13): the account emails the sender which device a
+    // link is waiting for. Names and times only; never a link or an id.
+    scope.get<{ Params: { id: string }; Querystring: { after?: unknown; before?: unknown } }>(
+      '/admin/provisioning/groups/:id/waiting',
+      { config: { provisioningOperation: 'read_waiting' } },
+      async (request) => {
+        const groupId = request.params.id
+        request.provisioningAudit = { groupId }
+        const after = readInstant(request.query.after, 'after')
+        const before = readInstant(request.query.before, 'before')
+        const waiting = await waitingLinks(ctx.db, groupId, after, before, ctx.now())
+        if (!waiting) fail('not_found', 'No such group on this relay.')
+        request.provisioningAudit = { groupId, waiting: waiting.total }
+        return waiting
       },
     )
 

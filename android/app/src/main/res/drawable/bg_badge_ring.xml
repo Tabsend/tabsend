@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The 2dp ring of card colour around a small badge, so it stands off the icon under it (P-32). -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="oval">
+    <solid android:color="@color/ts_container_lowest" />
+</shape>

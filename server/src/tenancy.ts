@@ -593,6 +593,75 @@ export async function groupUsage(
   }
 }
 
+/**
+ * One link still waiting for its device (PLANS P-33): the two devices' names and when it
+ * was sent. Never the link, which the relay cannot read, and never an id.
+ */
+export interface WaitingLink {
+  /** The sending device's name; null when that device has since left the group. */
+  from: string | null
+  to: string
+  sentAt: string
+}
+
+export interface WaitingLinks {
+  /** The oldest first, at most {@link WAITING_LINKS_MAX}. */
+  links: WaitingLink[]
+  /** Every waiting link in the window, listed or not. */
+  total: number
+}
+
+/** The most links one answer names; the email says how many more there are. */
+export const WAITING_LINKS_MAX = 20
+
+/**
+ * The links of one group that were sent in `(sentAfter, sentBefore]` and have not reached
+ * their device: not collected, not confirmed, still held and not yet expired. Null when
+ * there is no such group.
+ *
+ * This is the one provisioning read that names devices. The owner ruled it on 2026-11-13
+ * (PLANS P-33): the account emails the sender about a link waiting a day and a half, and
+ * the email is only useful if it says which device. The account site sends it and keeps
+ * nothing of it. A console never receives a send, so it is never a target here.
+ */
+export async function waitingLinks(
+  db: Kysely<Database>,
+  groupId: string,
+  sentAfter: string,
+  sentBefore: string,
+  now: Date,
+): Promise<WaitingLinks | null> {
+  const group = await db
+    .selectFrom('groups')
+    .select('id')
+    .where('id', '=', groupId)
+    .executeTakeFirst()
+  if (!group) return null
+  const base = db
+    .selectFrom('messages as m')
+    .innerJoin('endpoints as t', 't.id', 'm.target_endpoint_id')
+    .where('m.group_id', '=', groupId)
+    .where('m.acked_at', 'is', null)
+    .where('m.delivered_at', 'is', null)
+    .where('m.envelope', 'is not', null)
+    .where('m.expires_at', '>', iso(now))
+    .where('m.created_at', '>', sentAfter)
+    .where('m.created_at', '<=', sentBefore)
+    .where('t.kind', '!=', 'console')
+  const counted = await base.select((eb) => eb.fn.countAll().as('n')).executeTakeFirst()
+  const rows = await base
+    .leftJoin('endpoints as s', 's.id', 'm.source_endpoint_id')
+    .select(['s.label as from', 't.label as to', 'm.created_at as sentAt'])
+    .orderBy('m.created_at')
+    .orderBy('m.id')
+    .limit(WAITING_LINKS_MAX)
+    .execute()
+  return {
+    links: rows.map((r) => ({ from: r.from ?? null, to: r.to, sentAt: r.sentAt })),
+    total: toNumber(counted?.n),
+  }
+}
+
 /** Rows removed by one deletion pass. All zeroes when the group was already gone. */
 export interface GroupDeletion {
   /** False when the group row was not there — the idempotent re-run (HOSTED_PLAN §5). */

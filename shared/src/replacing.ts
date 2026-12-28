@@ -29,8 +29,15 @@ import type { Endpoint } from './types'
  *  - has the same browser or app name once the relay's counter is stripped
  *    ("Dia 2" and "Dia" are both "dia"), and the same computer name (the part after
  *    " · "; phones have none, so both are empty);
- *  - is offline, and was last seen more than a day before `nowMs`;
+ *  - is offline, and was last seen more than a day before `nowMs`, or at any time
+ *    when the names clash exactly (`isNameClash`: the relay had to rename this
+ *    device because the old one held its name, "Dia" and "Dia 2", owner 2026-11-12);
  *  - joined before this device did, and was last seen before this device joined.
+ *
+ * The exact clash is what a quick reinstall looks like (uninstall, install, pair
+ * again within minutes). It never covers a name that itself ends in a number
+ * ("Pixel 8" and "Pixel 9"), which the relay's dedupe makes indistinguishable from
+ * two real phones; those still wait the day.
  *
  * With several (reinstalled more than once), the one seen most recently is "the old
  * one". Ties go to the newer `createdAt`, then the larger id, so every client picks
@@ -133,7 +140,7 @@ export function findReplacedSelf<E extends ReplacingCandidate>(
     const seen = strictIsoMillis(e.lastSeenAt)
     const created = strictIsoMillis(e.createdAt)
     if (seen === null || created === null) continue
-    if (nowMs - seen <= REPLACE_QUIET_MS) continue
+    if (nowMs - seen <= REPLACE_QUIET_MS && !isNameClash(self.label, e.label)) continue
     if (created >= selfCreated || seen >= selfCreated) continue
     const theirs = replacingKey(e.label)
     if (theirs.app !== mine.app || theirs.computer !== mine.computer) continue
@@ -147,4 +154,94 @@ export function findReplacedSelf<E extends ReplacingCandidate>(
     }
   }
   return best?.e ?? null
+}
+
+/**
+ * True when `newer` carries exactly `older`'s name, or that name plus the relay's
+ * counter: "Dia 2 · Mac" and "Dia · Mac", "S24 von Benjamin 2" and "S24 von Benjamin".
+ * The computer halves must be equal. False when `older`'s own app name already ends
+ * in a counter-shaped number ("Pixel 8", "Dia 2"): the dedupe continues such a series
+ * ("Pixel 8" to "Pixel 9"), so a clash there cannot be told from two real devices.
+ */
+export function isNameClash(newerLabel: string, olderLabel: string): boolean {
+  const n = splitLabel(newerLabel)
+  const o = splitLabel(olderLabel)
+  if (n.computer !== o.computer) return false
+  if (o.app === '' || withoutCounter(o.app) !== o.app) return false
+  return n.app === o.app || withoutCounter(n.app) === o.app
+}
+
+function splitLabel(label: string): { app: string; computer: string } {
+  const i = label.indexOf(SEP)
+  const app = i === -1 ? label : label.slice(0, i)
+  const computer = i === -1 ? '' : label.slice(i + SEP.length)
+  return { app: normalizeName(app), computer: normalizeName(computer) }
+}
+
+/** An old entry that a newer one with its name seems to have replaced. */
+export interface ReplacedPair<E> {
+  old: E
+  newer: E
+}
+
+/**
+ * "Replaced by Dia 2?" on the old entry's row, on ANY device's device list
+ * (PLANS.md P-31 item 5, owner 2026-11-12). For the copies the setup question
+ * missed. Unlike `findReplacedSelf` this runs on devices that did not just pair, so
+ * it is stricter: names must clash exactly (`isNameClash`), and both copies must
+ * have been in the group for more than a day.
+ *
+ * An old entry is listed when it is not the viewing device, not on its removed
+ * list and not on its `kept` list (the old ids the user answered "Keep" for on this
+ * device); is offline and was last seen more than a day before `nowMs`; and a newer
+ * entry exists that is not removed, is the same kind, clashes with its name, joined
+ * after it and more than a day before `nowMs`, and was last seen after it. With
+ * several newer entries, the one seen most recently, then the newer `createdAt`, then
+ * the larger id. Pairs come sorted by the old entry's id (UTF-16 code units).
+ *
+ * Nothing here answers or accepts the newer entry (L1): the row's only action is the
+ * ordinary Remove of the old one, and "Keep" only hides the line on this device.
+ * Residual: every input comes from the relay, and a device that joined with a
+ * look-alike name (P-23 already told the user about it) makes an offline real one
+ * look replaced. Removing it is the user's choice, it is told, and can pair again.
+ */
+export function findReplacedOthers<E extends ReplacingCandidate>(
+  viewerId: string,
+  list: readonly E[],
+  removed: readonly string[],
+  kept: readonly string[],
+  nowMs: number,
+): ReplacedPair<E>[] {
+  const out: ReplacedPair<E>[] = []
+  for (const old of list) {
+    if (old.id === viewerId || removed.includes(old.id) || kept.includes(old.id)) continue
+    if (old.presence === 'online') continue
+    const oldSeen = strictIsoMillis(old.lastSeenAt)
+    const oldCreated = strictIsoMillis(old.createdAt)
+    if (oldSeen === null || oldCreated === null) continue
+    if (nowMs - oldSeen <= REPLACE_QUIET_MS) continue
+
+    let best: { e: E; seen: number; created: number } | null = null
+    for (const n of list) {
+      if (n.id === old.id || removed.includes(n.id)) continue
+      if (n.kind !== old.kind) continue
+      const seen = strictIsoMillis(n.lastSeenAt)
+      const created = strictIsoMillis(n.createdAt)
+      if (seen === null || created === null) continue
+      if (created <= oldCreated || seen <= oldSeen) continue
+      if (nowMs - created <= REPLACE_QUIET_MS) continue
+      if (!isNameClash(n.label, old.label)) continue
+      if (
+        !best ||
+        seen > best.seen ||
+        (seen === best.seen && created > best.created) ||
+        (seen === best.seen && created === best.created && n.id > best.e.id)
+      ) {
+        best = { e: n, seen, created }
+      }
+    }
+    if (best) out.push({ old, newer: best.e })
+  }
+  out.sort((a, b) => (a.old.id < b.old.id ? -1 : a.old.id > b.old.id ? 1 : 0))
+  return out
 }

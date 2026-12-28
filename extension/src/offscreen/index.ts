@@ -21,7 +21,18 @@ function forwardToWorker(event: ServerStreamEvent): void {
   })
 }
 
-const client = createWsClient({ onEvent: forwardToWorker })
+/** `open` and `alive` tell the worker the socket's state, so its poll alarm can stand down. */
+function signalWorker(signal: 'open' | 'alive'): void {
+  ext.runtime.sendMessage({ __tabsendWs: true, signal }).catch(() => {
+    // SW asleep/among reloads: with no signal it polls in full, which is the safe side.
+  })
+}
+
+const client = createWsClient({
+  onEvent: forwardToWorker,
+  onOpen: () => signalWorker('open'),
+  onAlive: () => signalWorker('alive'),
+})
 
 // The SW pushes a fresh config whenever registration changes.
 ext.runtime.onMessage.addListener((message: unknown) => {

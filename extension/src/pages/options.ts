@@ -175,7 +175,23 @@ function paintDevices(view: DevicesView): void {
   renderDeviceList($('device-list'), view.devices, {
     rename: (dev) => void renameDevice(dev),
     remove: (dev) => void removeDevice(dev),
+    keep: (dev) => void keepDevice(dev),
   })
+}
+
+/** "Keep" on a "Replaced by Dia 2?" line (P-31 item 5): local only, then repaint from the cache. */
+async function keepDevice(dev: DeviceRow): Promise<void> {
+  $('devices-error').classList.remove('visible')
+  try {
+    await rpcOk({ type: 'keepDevice', endpointId: dev.endpointId })
+    const res = await rpcOk<{ ok: true; devices: DevicesView }>({
+      type: 'getDevices',
+      cached: true,
+    })
+    paintDevices(res.devices)
+  } catch (err) {
+    showDevicesError(err)
+  }
 }
 
 function showDevicesError(err: unknown): void {

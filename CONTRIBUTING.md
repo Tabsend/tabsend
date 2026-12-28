@@ -214,8 +214,8 @@ pnpm e2e:push     # real branded Chrome + real FCM push — needs a local Chrome
 and the Android app, whose tests are Gradle's:
 
 ```bash
-cd android && ./gradlew test          # JVM unit tests, no emulator — includes the crypto interop vector
-cd android && ./gradlew assembleDebug # → app/build/outputs/apk/debug/app-debug.apk
+cd android && ./gradlew testPlayDebugUnitTest testFdroidDebugUnitTest  # JVM unit tests, no emulator — includes the crypto interop vector
+cd android && ./gradlew assemblePlayDebug # → app/build/outputs/apk/play/debug/app-play-debug.apk
 ```
 
 CI additionally runs the server suite a second time against **Postgres 17**, because the relay

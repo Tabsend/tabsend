@@ -41,7 +41,6 @@ const rel = (p) => relative(join(ANDROID, '..'), p)
  * says no em dashes in anything new; these keep theirs until the owner has them matched on every
  * client, docs/L10N.md "iOS notes"). A new entry with a dash fails. Shrink this list, never grow it. */
 export const KNOWN_DASH = new Set([
-  'send_sent_offline',
   'send_source_offline',
   'send_no_devices',
   'send_hard_error',

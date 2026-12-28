@@ -27,17 +27,34 @@ private struct ReplacingVectors: Decodable {
     var cases: [Case]
 }
 
-private func loadReplacingVectors() throws -> ReplacingVectors {
+/// `shared/vectors/replacing-others.json`: the "Replaced by Dia 2?" line (P-31 item 5).
+private struct ReplacedOthersVectors: Decodable {
+    struct Case: Decodable {
+        var name: String
+        var viewerId: String
+        var removed: [String]
+        var kept: [String]
+        var now: String
+        var list: [ReplacingVectors.Entry]
+        var expect: [[String]]
+    }
+    var cases: [Case]
+}
+
+private func loadVectors<T: Decodable>(_ relative: String, as type: T.Type) throws -> T {
     var dir = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
-    let relative = "shared/vectors/replacing-devices.json"
     while dir.path != "/" {
         let candidate = dir.appendingPathComponent(relative)
         if FileManager.default.fileExists(atPath: candidate.path) {
-            return try JSONDecoder().decode(ReplacingVectors.self, from: Data(contentsOf: candidate))
+            return try JSONDecoder().decode(T.self, from: Data(contentsOf: candidate))
         }
         dir = dir.deletingLastPathComponent()
     }
     throw CocoaError(.fileNoSuchFile, userInfo: [NSFilePathErrorKey: relative])
+}
+
+private func loadReplacingVectors() throws -> ReplacingVectors {
+    try loadVectors("shared/vectors/replacing-devices.json", as: ReplacingVectors.self)
 }
 
 /// The real `Endpoint`, so the vectors test the type the app passes in.
@@ -74,6 +91,48 @@ struct ReplacingVectorTests {
             )
             #expect(found?.id == c.expect, "\(c.name)")
         }
+    }
+
+    @Test func everyReplacedOthersCase() throws {
+        let vectors = try loadVectors("shared/vectors/replacing-others.json", as: ReplacedOthersVectors.self)
+        #expect(vectors.cases.count > 20)
+        for c in vectors.cases {
+            let nowMs = try #require(Replacing.strictIsoMillis(c.now), "\(c.name): now")
+            let found = Replacing.findReplacedOthers(
+                viewerId: c.viewerId, list: c.list.map(endpoint), removed: c.removed,
+                kept: c.kept, nowMs: nowMs
+            )
+            #expect(found.map { [$0.old.id, $0.newer.id] } == c.expect, "\(c.name)")
+        }
+    }
+
+    @Test func readsAClashOnlyWhereTheRelayAddedACounter() {
+        #expect(Replacing.isNameClash("Dia 2 · Mac", "Dia · Mac"))
+        #expect(Replacing.isNameClash("Dia · Mac", "Dia · Mac"))
+        #expect(!Replacing.isNameClash("Pixel 9", "Pixel 8"))
+        #expect(!Replacing.isNameClash("Dia 3 · Mac", "Dia 2 · Mac"))
+        #expect(!Replacing.isNameClash("Dia · Mac", "Dia 2 · Mac"))
+        #expect(!Replacing.isNameClash("Dia 2 · PC", "Dia · Mac"))
+    }
+
+    /// The old ids sort as UTF-16 code units, as JavaScript's `<` does, not as Swift's `<`.
+    @Test func sortsPairsByOldIdAsUtf16() {
+        func entry(_ id: String, _ label: String, seen: String, created: String, presence: String = "offline") -> Endpoint {
+            Endpoint(
+                id: id, groupId: "g", kind: "mobile", browser: nil, platform: nil, label: label,
+                deviceName: nil, e2ePubkey: "pk", presence: presence, lastSeenAt: seen, createdAt: created
+            )
+        }
+        // U+FF5A (one unit, 0xFF5A) sorts after U+1F600 (surrogates 0xD83D...) in UTF-16,
+        // but before it by code point.
+        let list = [
+            entry("\u{FF5A}", "Dia", seen: "2026-11-01T00:00:00.000Z", created: "2026-08-01T00:00:00.000Z"),
+            entry("\u{1F600}", "Arc", seen: "2026-11-01T00:00:00.000Z", created: "2026-08-01T00:00:00.000Z"),
+            entry("n1", "Dia 2", seen: "2026-11-09T11:00:00.000Z", created: "2026-11-02T00:00:00.000Z", presence: "online"),
+            entry("n2", "Arc 2", seen: "2026-11-09T11:00:00.000Z", created: "2026-11-02T00:00:00.000Z", presence: "online"),
+        ]
+        let found = Replacing.findReplacedOthers(viewerId: "me", list: list, removed: [], kept: [], nowMs: now)
+        #expect(found.map(\.old.id) == ["\u{1F600}", "\u{FF5A}"])
     }
 
     @Test func lowercasesAsciiOnlyAndCollapsesAsciiSpaces() {
@@ -191,8 +250,17 @@ struct ReplacingCopyTests {
         let utc = TimeZone(identifier: "UTC")!
         #expect(ReplacingCopy.title(oldLabel: "iPhone") == "Is this phone replacing iPhone?")
         #expect(
-            ReplacingCopy.body(oldLabel: "iPhone", lastSeenAt: "2026-10-30T08:00:00.000Z", timeZone: utc)
+            ReplacingCopy.body(oldLabel: "iPhone", lastSeenAt: "2026-10-30T08:00:00.000Z", nowMs: now, timeZone: utc)
                 == "“iPhone” hasn't been online since Oct 30. If Tabsend was reinstalled here, replace it so links come to this phone."
+        )
+        // Seen within the day (offered only for the name clash): no date that names today.
+        #expect(
+            ReplacingCopy.body(oldLabel: "iPhone", lastSeenAt: "2026-11-09T11:40:00.000Z", nowMs: now, timeZone: utc)
+                == "“iPhone” went offline shortly before this phone was set up. If Tabsend was reinstalled here, replace it so links come to this phone."
+        )
+        #expect(
+            ReplacingCopy.replacedLine(newerLabel: "Dia 2 · Mac", oldLastSeenAt: "2026-11-05T08:00:00.000Z", timeZone: utc)
+                == "Replaced by Dia 2? Not online since Nov 5."
         )
         #expect(ReplacingCopy.replaceButton(oldLabel: "iPhone") == "Replace iPhone")
         #expect(ReplacingCopy.keepBoth == "Keep both")

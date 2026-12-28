@@ -20,6 +20,8 @@ final class SendFeedbackTests: XCTestCase {
         XCTAssertNil(banner.detail)
     }
 
+    /// A send to a closed device confirms the plain "Sent to X": the relay cannot know
+    /// when that device will open it, so the toast never says (owner ruling 2026-11-12).
     func testAnAsleepTargetIsStillASuccess() {
         let banner = Feedback.banner(ok: true, queued: true, targetLabel: label)
         XCTAssertEqual(banner.tone, .success)

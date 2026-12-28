@@ -3,9 +3,7 @@ import { describe, expect, it } from 'vitest'
 import {
   isEmbeddedFavicon,
   isOpenableWebUrl,
-  isPresenceFresh,
   isStaleEndpoint,
-  PRESENCE_TRUST_MS,
   SOLO_GROUP_GRACE_MS,
   STALE_ENDPOINT_THRESHOLD_MS,
   shouldWarnSoloGroup,
@@ -92,29 +90,6 @@ describe('shouldWarnSoloGroup', () => {
   })
   it('warns on a registration made before registeredAt existed', () => {
     expect(shouldWarnSoloGroup({ deviceCount: 1 })).toBe(true)
-  })
-})
-
-describe('isPresenceFresh', () => {
-  const now = 1_800_000_000_000
-
-  it("trusts a snapshot taken inside the relay's own online window", () => {
-    expect(isPresenceFresh(now - PRESENCE_TRUST_MS + 1_000, now)).toBe(true)
-  })
-
-  // The relay would already have flipped this endpoint to offline; repeating the
-  // cached "online" here is the green dot beside a relay-down banner.
-  it('stops trusting one older than that window', () => {
-    expect(isPresenceFresh(now - PRESENCE_TRUST_MS - 1_000, now)).toBe(false)
-  })
-
-  it('treats an hours-old snapshot (a relay outage) as unknown', () => {
-    expect(isPresenceFresh(now - 2 * 60 * 60 * 1000, now)).toBe(false)
-  })
-
-  // A cache written before the timestamp existed. Unknown is the safe reading.
-  it('treats a missing timestamp as unknown', () => {
-    expect(isPresenceFresh(undefined, now)).toBe(false)
   })
 })
 

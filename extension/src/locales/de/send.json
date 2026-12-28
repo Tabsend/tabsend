@@ -120,9 +120,6 @@
   "send.multi.all": {
     "message": "{count, plural, one {An # Gerät gesendet} other {An # Geräte gesendet}}"
   },
-  "send.multi.some": {
-    "message": "{count, plural, one {An # Gerät gesendet} other {An # Geräte gesendet}}, {offline, plural, one {# davon öffnet den Tab beim Aufwachen} other {# davon öffnen den Tab beim Aufwachen}}"
-  },
   "send.neverArrived.detail": {
     "message": "{count, plural, one {Er hat auf deinem Relay gewartet, bis er abgelaufen ist. Im Tabsend-Verlauf findest du ihn und kannst ihn erneut senden.} other {Sie haben auf deinem Relay gewartet, bis sie abgelaufen sind. Im Tabsend-Verlauf findest du sie und kannst sie erneut senden.}}"
   },
@@ -152,11 +149,5 @@
   },
   "send.sent": {
     "message": "{count, plural, one {An {device} gesendet} other {# Tabs an {device} gesendet}}"
-  },
-  "send.sentQueued": {
-    "message": "{count, plural, one {An {device} gesendet. Öffnet sich beim Aufwachen.} other {# Tabs an {device} gesendet. Sie öffnen sich beim Aufwachen.}}"
-  },
-  "send.sentQueued.detail": {
-    "message": "{count, plural, one {Öffnet sich beim Aufwachen} other {Öffnen sich beim Aufwachen}}"
   }
 }

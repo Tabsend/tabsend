@@ -1,4 +1,4 @@
-import type { Endpoint, EndpointId, IsoTimestamp } from '@tabsend/shared'
+import type { Endpoint, EndpointId } from '@tabsend/shared'
 import type { FetchLike } from './api'
 import { Controller } from './controller'
 import { makeEndpoint } from './fixtures'
@@ -148,36 +148,6 @@ export async function collectStrings(): Promise<Record<string, string>> {
       put(`connectionTitle/${conn}/${name}`, view.connectionTitle(conn, relayUrl))
     }
   }
-
-  const rows = view.toDeviceRows(
-    [
-      makeEndpoint({ id: 'a' as EndpointId, presence: 'online' }),
-      makeEndpoint({
-        id: 'b' as EndpointId,
-        presence: 'offline',
-        lastSeenAt: iso(3 * HOUR) as IsoTimestamp,
-      }),
-    ],
-    null,
-    NOW,
-    true,
-  )
-  for (const [i, r] of rows.entries()) put(`toDeviceRows/known/${i}`, r.lastSeenLabel)
-  const unknownPresence = view.toDeviceRows(
-    [
-      makeEndpoint({
-        id: 'a' as EndpointId,
-        presence: 'online',
-        lastSeenAt: iso(2 * MIN) as IsoTimestamp,
-      }),
-    ],
-    null,
-    NOW,
-    false,
-  )
-
-  for (const [i, r] of unknownPresence.entries())
-    put(`toDeviceRows/presence-unknown/${i}`, r.lastSeenLabel)
 
   const waiting = { createdAt: iso(HOUR), expiresAt: iso(-DAY), deliveredAt: null, ackedAt: null }
   const arrived = { ...waiting, ackedAt: iso(MIN) }

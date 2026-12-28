@@ -7,6 +7,7 @@ import io.tabsend.app.logic.parseIsoMillis
 import io.tabsend.app.store.Identity
 import io.tabsend.app.store.Registration
 import io.tabsend.app.store.Store
+import io.tabsend.app.wire.Endpoint
 import io.tabsend.app.wire.PushSubscription
 import io.tabsend.app.wire.RegisterRequest
 import kotlinx.coroutines.CoroutineScope
@@ -119,6 +120,17 @@ object Registrar {
         val reg = store.registration ?: return@withContext
         val stored = ApiClient.forRegistration(reg).rename(reg.deviceToken, endpointId, label)
         mirrorRename(store, reg.endpointId, endpointId, stored.label)
+    }
+
+    /**
+     * This phone renamed from another device: the list the relay serves carries the new
+     * name, so a fetched list is where this phone learns it. Without this, Settings and
+     * the sender name on every send kept the name from pairing.
+     */
+    internal fun adoptOwnLabel(store: Store, list: List<Endpoint>) {
+        val reg = store.registration ?: return
+        val listed = list.firstOrNull { it.id == reg.endpointId }?.label ?: return
+        if (listed.isNotBlank() && listed != reg.label) store.updateLabel(listed)
     }
 
     /** Where a stored label is kept on this phone: see [rename]. */

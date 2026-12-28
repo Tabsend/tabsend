@@ -97,6 +97,7 @@ vi.mock('./session', () => ({
 }))
 
 import { OUTBOUND_MAX_AGE_MS, OUTBOUND_MAX_ITEMS } from '../lib/outbound'
+import { sendBanner, sendFeedbackLine } from '../lib/strings'
 import { activeOrigin, feedbackBadge, showFeedback } from './feedback'
 import {
   buildConsoleCopies,
@@ -362,7 +363,6 @@ describe('runSend with a batch (via sendToTarget)', () => {
 
     expect(res).toEqual({
       ok: true,
-      queued: false,
       offline: false,
       targetLabel: 'Arc · Mac mini',
       title: 'One',
@@ -371,6 +371,23 @@ describe('runSend with a batch (via sendToTarget)', () => {
       await open(postedItems()[0]!.envelope, session.identity.publicKey, targetKeys.privateKey),
     ) as SendPayload
     expect(opened.batch).toBeUndefined()
+  })
+
+  // Owner ruling 2026-11-12: nobody can know whether a closed device will wake for it,
+  // so a send to one says the plain "Sent to X", with no "opens when it wakes".
+  it('confirms a send to a closed device as the plain "Sent to X"', async () => {
+    endpointList = [{ ...target, presence: 'offline' }]
+    sendMessages.mockResolvedValue({ accepted: [], rejected: [] })
+    const [payload] = payloadsFromTabs([fakeTab('https://a.example/1', 'One')])
+    const res = await sendToTarget('target-1', payload)
+
+    expect(res).toEqual({ ok: true, offline: false, targetLabel: 'Arc · Mac mini', title: 'One' })
+    expect(sendBanner(res)).toEqual({
+      tone: 'success',
+      headline: 'Sent to Arc · Mac mini',
+      title: 'One',
+    })
+    expect(sendFeedbackLine(res)).toBe('Sent to Arc · Mac mini')
   })
 
   it('reports a PARTIAL delivery when the relay refuses some-but-not-all of the batch', async () => {

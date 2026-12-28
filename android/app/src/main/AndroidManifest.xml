@@ -21,6 +21,15 @@
     <!-- QR pairing scanner (zxing). Frames are decoded on-device; nothing leaves. -->
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <!-- "Send from this phone" opens on the default browser's tab (PLANS.md P-32), so the app
+         asks Android which app opens web links. Without this, Android 11 and later hide it. -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <category android:name="android.intent.category.BROWSABLE" />
+            <data android:scheme="https" />
+        </intent>
+    </queries>
 
     <!-- networkSecurityConfig: https-only. The debug build also allows cleartext to
          loopback/emulator host for the local-relay test drive (src/debug/res/xml). -->
@@ -34,11 +43,14 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.Tabsend">
 
-        <!-- Home: pairing + device management. Also catches pairing deep links. -->
+        <!-- Home: pairing + device management. Also catches pairing deep links.
+             adjustResize: on Android 10 and older, the keyboard's height reaches
+             SystemBars.pad only in this mode (edge to edge, P-34). -->
         <activity
             android:name=".ui.MainActivity"
             android:exported="true"
-            android:launchMode="singleTask">
+            android:launchMode="singleTask"
+            android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -105,40 +117,29 @@
             android:excludeFromRecents="true"
             android:noHistory="true" />
 
-        <!-- The QR scan screen (zxing's, with continuous focus). zxing's own ships
-             landscape-locked; pairing happens holding the phone upright, so portrait. -->
+        <!-- "Send from this phone" (PLANS.md P-32): once after pairing, then from Home,
+             Settings and the one reminder. -->
+        <activity
+            android:name=".ui.SendGuideActivity"
+            android:exported="false" />
+        <!-- The QR scan screen (zxing's, with continuous focus). No orientation lock: from
+             Android 16 a locked orientation is ignored on screens 600dp or wider, and Google
+             Play asks apps to turn and resize (P-34). The scan options set
+             setOrientationLocked(false) to match. -->
         <activity
             android:name=".ui.QrScanActivity"
             android:exported="false"
             android:clearTaskOnLaunch="true"
-            android:screenOrientation="portrait"
             android:stateNotNeeded="true"
             android:theme="@style/zxing_CaptureTheme"
             android:windowSoftInputMode="stateAlwaysHidden" />
 
-        <!--
-          Firebase Messaging must not set itself up [2026-10-02, SECURITY_REVIEW G3]. With
-          automatic set-up on (its default), the library registers this install with Google
-          the moment Firebase starts and refreshes that weekly, whatever the user chose.
-          The app starts Firebase only to enrol, and asks for the token itself.
-        -->
-        <meta-data
-            android:name="firebase_messaging_auto_init_enabled"
-            android:value="false" />
-
-        <!--
-          Google push [P-11]. Present in every build; it only ever receives anything when
-          this build carries Firebase values, the phone has Play Services, and the user has
-          instant delivery on without refusing Google. The payload is a content-free marker
-          and is never read: a wake triggers the same idempotent drain the WebSocket does.
-        -->
-        <service
-            android:name=".push.WakeMessagingService"
-            android:exported="false">
-            <intent-filter>
-                <action android:name="com.google.firebase.MESSAGING_EVENT" />
-            </intent-filter>
-        </service>
+        <!-- zxing's own scan screen is landscape-locked and is merged in from the library. The
+             app opens only QrScanActivity above, never this one, so drop it, and with it the
+             lock Android 16 would flag (P-34). -->
+        <activity
+            android:name="com.journeyapps.barcodescanner.CaptureActivity"
+            tools:node="remove" />
 
         <!-- Instant delivery: foreground service holding the relay
              WebSocket so links arrive the moment they're sent (no Google, no

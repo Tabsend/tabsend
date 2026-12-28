@@ -430,7 +430,7 @@ extension Endpoint {
         }
     }
 
-    /// The first half of "Kind · status".
+    /// The kind of device, the second line of its row ("Chrome", or "Chrome · Uninstalled").
     var kindWord: String {
         switch kind {
         case "mobile":
@@ -440,19 +440,19 @@ extension Endpoint {
                 return String(
                     localized: "Android phone",
                     table: "Shared",
-                    comment: "Kind of a device in the device list, before its status: \"Android phone · Online\". Android is a product name."
+                    comment: "Kind of a device in the device list, sometimes followed by a status: \"Android phone · Uninstalled\". Android is a product name."
                 )
             }
             return String(
                 localized: "Phone",
                 table: "Shared",
-                comment: "Kind of a device in the device list, before its status, when the phone's system is unknown: \"Phone · Online\"."
+                comment: "Kind of a device in the device list, when the phone's system is unknown. Sometimes followed by a status: \"Phone · Uninstalled\"."
             )
         case "console":
             return String(
                 localized: "Console",
                 table: "Shared",
-                comment: "Kind of a device in the device list, before its status: the web console of a Tabsend relay. \"Console · Online\"."
+                comment: "Kind of a device in the device list, the web console of a Tabsend relay. Sometimes followed by a status: \"Console · Not used in 30 days\"."
             )
         default:
             // Browser names are product names and are never translated (docs/L10N.md rule 8).
@@ -468,7 +468,7 @@ extension Endpoint {
                 return String(
                     localized: "Browser",
                     table: "Shared",
-                    comment: "Kind of a device in the device list, before its status, when the browser is unknown: \"Browser · Online\"."
+                    comment: "Kind of a device in the device list, when the browser is unknown. Sometimes followed by a status: \"Browser · Not used in 30 days\"."
                 )
             }
         }
@@ -481,51 +481,21 @@ enum DeviceSymbol {
     }
 }
 
-/// How sure a device row can be about presence.
-enum PresenceWord {
-    case online, offline, unknown
-
-    var text: String {
-        switch self {
-        case .online:
-            return String(
-                localized: "Online",
-                table: "Shared",
-                comment: "Presence of a device in the device list, after its kind: \"Chrome · Online\". Shown in green. Keep it to one or two words."
-            )
-        case .offline:
-            return String(
-                localized: "Offline",
-                table: "Shared",
-                comment: "Presence of a device in the device list, after its kind: \"Chrome · Offline\". Keep it to one or two words."
-            )
-        case .unknown:
-            return String(
-                localized: "Status unknown",
-                table: "Shared",
-                comment: "Presence of a device in the share-sheet device list when this phone could not ask the relay (offline): \"Chrome · Status unknown\". Keep it short."
-            )
-        }
-    }
-}
-
-/// Device row: `petrol` tile + name over "Kind · status" (muted; the status word
-/// in `success` when online). The primary device carries "Main" in `accent`.
+/// Device row: `petrol` tile + name over its kind (muted), with a status after the kind
+/// only when something is wrong (`Chooser.Problem`): a healthy device says nothing about
+/// presence (owner ruling 2026-11-12). The primary device carries "Main" in `accent`.
 struct DeviceRow: View {
     let name: String
     let symbol: String
     let kind: String
-    var presence: PresenceWord?
     /// Replaces the status half, e.g. "this phone".
     var note: String?
     /// The whole second line while sending is paused (`GroupService.pausedLine`). It replaces
-    /// the kind and the status, so a row never says "Online" next to "Paused".
+    /// the kind, so a row reads "Chrome · Paused".
     var pausedLine: String?
     var isMain = false
-    var isStale = false
-    /// Google or Apple proved Tabsend uninstalled there (PLANS P-31 item 3): the status
-    /// says so in red, in place of presence.
-    var isUninstalled = false
+    /// The one problem to show, if any (`Chooser.problem`).
+    var problem: Chooser.Problem?
 
     var body: some View {
         HStack(spacing: 12) {
@@ -557,48 +527,44 @@ struct DeviceRow: View {
         .accessibilityElement(children: .combine)
     }
 
-    /// "Kind · status", built as whole phrases ("%@ · %@") so a translator can reorder
-    /// the two halves. Each half keeps its own colour.
+    /// The kind, then a problem if there is one ("Kind · problem"), built as whole
+    /// phrases ("%@ · %@") so a translator can reorder the two halves. Each half keeps its
+    /// own colour.
     private var detail: Text {
-        var text: Text
-        if let pausedLine {
-            text = Text(verbatim: pausedLine).foregroundColor(Palette.muted)
-        } else {
-            text = Text(verbatim: kind).foregroundColor(Palette.muted)
-            if let note {
-                text = Self.joined(text, Text(verbatim: note).foregroundColor(Palette.muted))
-            } else if isUninstalled {
-                let uninstalled = Text(
-                    "Uninstalled",
-                    tableName: "Shared",
-                    comment: "Status of a phone when Google or Apple reported that Tabsend was removed from it: \"Phone · Uninstalled\". Shown in red; links can't be sent to it. One word if possible."
-                )
-                return Self.joined(text, uninstalled.foregroundColor(Palette.danger))
-                    .foregroundColor(Palette.muted)
-            } else if let presence {
-                text = Self.joined(
-                    text,
-                    Text(verbatim: presence.text)
-                        .foregroundColor(presence == .online ? Palette.success : Palette.muted)
-                )
-            }
-        }
-        if isStale {
-            let inactive = Text(
-                "inactive",
+        let kindText = Text(verbatim: kind).foregroundColor(Palette.muted)
+        switch problem {
+        case .uninstalled:
+            let uninstalled = Text(
+                "Uninstalled",
                 tableName: "Shared",
-                comment: "Added after a device's status when it has not been seen for a long time: \"Chrome · Offline · inactive\". One word."
+                comment: "Status of a phone when Google or Apple reported that Tabsend was removed from it: \"Phone · Uninstalled\". Shown in red; links can't be sent to it. One word if possible."
             )
-            text = Self.joined(text, inactive.foregroundColor(Palette.muted))
+            return Self.joined(kindText, uninstalled.foregroundColor(Palette.danger))
+                .foregroundColor(Palette.muted)
+        case .paused:
+            if let pausedLine {
+                return Text(verbatim: pausedLine).foregroundColor(Palette.muted)
+            }
+        case .notUsedIn30Days:
+            return Self.joined(
+                kindText,
+                Text(verbatim: Chooser.notUsedIn30DaysLine).foregroundColor(Palette.muted)
+            ).foregroundColor(Palette.muted)
+        case nil:
+            break
         }
-        return text.foregroundColor(Palette.muted)
+        if let note {
+            return Self.joined(kindText, Text(verbatim: note).foregroundColor(Palette.muted))
+                .foregroundColor(Palette.muted)
+        }
+        return kindText
     }
 
     private static func joined(_ first: Text, _ second: Text) -> Text {
         Text(
             "\(first) · \(second)",
             tableName: "Shared",
-            comment: "Two parts of a device's second line, separated by a dot: the first is the kind or a status, the second is a status. For example \"Chrome · Online\"."
+            comment: "Two parts of a device's second line, separated by a dot: the first is the kind of device, the second is a status or a note. For example \"Chrome · Uninstalled\"."
         )
     }
 }

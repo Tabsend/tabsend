@@ -1,4 +1,4 @@
-import { appNameOf, findReplacedSelf } from '@tabsend/shared'
+import { appNameOf, findReplacedSelf, REPLACE_QUIET_MS, strictIsoMillis } from '@tabsend/shared'
 import type { ReplaceOffer } from '../lib/model'
 import { fetchEndpoints } from './endpoints'
 import { removeEndpoint, renameEndpoint } from './identity'
@@ -21,13 +21,16 @@ export async function replaceOffer(): Promise<ReplaceOffer | null> {
   const list = await fetchEndpoints()
   const watch = await currentDeviceWatch()
   const removed = watch?.selfId === selfId ? (watch.removed ?? []) : []
-  const old = findReplacedSelf(selfId, list, removed, Date.now())
+  const now = Date.now()
+  const old = findReplacedSelf(selfId, list, removed, now)
   if (!old) return null
+  const seen = strictIsoMillis(old.lastSeenAt)
   return {
     endpointId: old.id,
     label: old.label,
     appName: appNameOf(old.label),
     lastSeenAt: old.lastSeenAt,
+    recent: seen !== null && now - seen <= REPLACE_QUIET_MS,
   }
 }
 

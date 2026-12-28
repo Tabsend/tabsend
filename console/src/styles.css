@@ -96,15 +96,6 @@ body {
   white-space: nowrap;
 }
 
-/* presence dot — base first so more-specific variants below win the cascade */
-.dot {
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  background: var(--offline);
-  flex-shrink: 0;
-}
-
 /* connection badge */
 .conn {
   display: inline-flex;
@@ -119,6 +110,7 @@ body {
   height: 8px;
   border-radius: 50%;
   background: var(--offline);
+  flex-shrink: 0;
 }
 .conn-live .dot {
   background: var(--online);
@@ -413,19 +405,17 @@ code {
   font-size: 13px;
   margin-top: 2px;
 }
+/* "Replaced by Dia 2?" under an old entry's name (P-31 item 5): quiet, like the grey line. */
+.device-replaced-actions {
+  display: flex;
+  gap: 14px;
+  font-size: 13px;
+  margin-top: 2px;
+}
 .device-actions {
   display: flex;
   gap: 7px;
   flex-shrink: 0;
-}
-.dot.online {
-  background: var(--online);
-}
-/* presence we can't currently check — dotted, so it reads as a different kind
-   of answer than the solid offline dot rather than as a third status */
-.dot.unknown {
-  background: transparent;
-  border: 1.5px dotted var(--offline);
 }
 
 /* tags */

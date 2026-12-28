@@ -29,8 +29,10 @@ public final class AppGroupStore: TabsendStore, @unchecked Sendable {
         /// removed on unpair now; nothing reads it.
         static let history = "history.cache"
         static let announcedNeverArrived = "history.announced"
+        static let keptReplaced = "devices.kept"
         static let instantDeliveryOptOut = "wake.optout"
         static let websiteImagesOff = "previews.off"
+        static let firstSentAt = "send.firstAt"
         static let newDeviceWatch = "devices.watch"
         static let groupResetWatch = "group.reset"
         // Keychain items
@@ -221,6 +223,10 @@ public final class AppGroupStore: TabsendStore, @unchecked Sendable {
         get { lock.withLock { read(Key.announcedNeverArrived) ?? [] } }
         set { lock.withLock { write(newValue, Key.announcedNeverArrived) } }
     }
+    public var keptReplaced: [String] {
+        get { lock.withLock { read(Key.keptReplaced) ?? [] } }
+        set { lock.withLock { write(newValue, Key.keptReplaced) } }
+    }
 
     /// The wake path's credentials [0032] — in the KEYCHAIN, beside the device token,
     /// because the wake token is a bearer credential (anyone holding it can ring this
@@ -268,6 +274,25 @@ public final class AppGroupStore: TabsendStore, @unchecked Sendable {
     public var websiteImagesOff: Bool {
         get { lock.withLock { defaults.bool(forKey: Key.websiteImagesOff) } }
         set { lock.withLock { defaults.set(newValue, forKey: Key.websiteImagesOff) } }
+    }
+
+    /// Plain App Group defaults, seconds since 1970: the share extension sets it on its first
+    /// send and the app reads it. Not a secret. Unpairing keeps it (see the protocol).
+    public var firstSentAt: Date? {
+        get {
+            lock.withLock {
+                (defaults.object(forKey: Key.firstSentAt) as? Double).map(Date.init(timeIntervalSince1970:))
+            }
+        }
+        set {
+            lock.withLock {
+                if let newValue {
+                    defaults.set(newValue.timeIntervalSince1970, forKey: Key.firstSentAt)
+                } else {
+                    defaults.removeObject(forKey: Key.firstSentAt)
+                }
+            }
+        }
     }
 
     /// JSON in App Group defaults: device ids and labels, not a secret, and the
@@ -340,7 +365,7 @@ public final class AppGroupStore: TabsendStore, @unchecked Sendable {
             for key in [Key.identityPublic, Key.identityKeyId, Key.registration,
                         Key.sourcePrefs, Key.seenSet, Key.endpointsCache, Key.outboundQueue,
                         Key.inbox, Key.relayHealth, Key.deliveredGroupKeys,
-                        Key.history, Key.announcedNeverArrived, Key.newDeviceWatch,
+                        Key.history, Key.announcedNeverArrived, Key.keptReplaced, Key.newDeviceWatch,
                         Key.groupResetWatch] {
                 defaults.removeObject(forKey: key)
             }
@@ -354,7 +379,8 @@ public final class AppGroupStore: TabsendStore, @unchecked Sendable {
             // The wake registration goes too. Its token was already revoked at the
             // forwarder by the unpair path; this is the local half, and leaving it
             // would keep a credential for a doorbell nobody is going to ring.
-            // `Key.instantDeliveryOptOut` is NOT removed: see `MemoryStore.clear`.
+            // `Key.instantDeliveryOptOut` and `Key.firstSentAt` are NOT removed: see
+            // `MemoryStore.clear`.
             keychain.remove(Key.wakeRegistration)
             inboxFile?.remove()
             historyFile?.remove()

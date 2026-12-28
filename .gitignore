@@ -43,6 +43,8 @@ dist-packages/
 .claude/
 # Apple APNs signing keys (forwarder); never committable
 *.p8
+# Google service account keys (the Play upload key lives outside the repo; this is a net)
+*service-account*.json
 
 # Cloudflare Wrangler working files for site/
 site/.wrangler/

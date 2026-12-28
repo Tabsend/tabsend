@@ -1,0 +1,18 @@
+Tabsend sendet einen Link von deinem Smartphone an einen Browser auf jedem deiner Computer, und zurück.
+
+Dafür brauchst du ein Tabsend-Konto oder deinen eigenen Tabsend-Server. Starte auf tabsend.org eine kostenlose 14-Tage-Testphase, ohne Karte. Oder betreibe deinen eigenen Server kostenlos, mit der Anleitung auf GitHub.
+
+Tippe auf deinem Smartphone in einer beliebigen App bei einem Link oder Browser-Tab auf Teilen, wähle Tabsend und dann den Browser oder das Gerät, an das du den Link senden möchtest. Er öffnet sich dort fast sofort. Installiere auf dem Computer die Browser-Erweiterung, klicke auf die Tabsend-Schaltfläche und wähle dein Smartphone (oder einen anderen Browser). Der Link kommt als Benachrichtigung auf deinem Smartphone an. Tippe darauf, um ihn in deinem üblichen Browser zu öffnen.
+
+- Funktioniert mit vielen Browsern: Chrome, Edge, Brave, Opera, Vivaldi und Firefox, unter Windows, Mac, Linux oder ChromeOS. Safari auf dem Mac noch nicht.
+- Sendet auch an deine anderen Android-Smartphones und -Tablets sowie an iPhone
+- Smartphone aus? Dein Link kommt an, sobald es wieder online ist
+- Ein Verlauf zeigt die gesendeten Links, von welchem Gerät jeder kam und wohin er ging
+- Koppele ein Gerät einmal per QR-Code. Keine Anmeldung und kein Passwort auf deinen Geräten
+- Nutzt keine Google-Dienste. Ist die Sofortzustellung an, bringt eine kleine Hintergrundverbindung (mit Benachrichtigung) Links sofort, und das Smartphone prüft zur Sicherheit alle paar Minuten
+
+Links werden auf deinem Gerät verschlüsselt, bevor sie es verlassen. Der Server kann sie nicht lesen, und Tabsend hat auch sonst keine Möglichkeit, sie einzusehen. Keine Werbung, keine Analysen, keine Tracker.
+
+Die Tabsend-Erweiterung ist nötig, um Links in einem Desktop-Browser zu senden oder zu empfangen, und die Tabsend-App, um Links auf einem anderen Smartphone zu senden oder zu empfangen.
+
+Die Apps sind Open Source (Apache-2.0): https://github.com/Tabsend/tabsend

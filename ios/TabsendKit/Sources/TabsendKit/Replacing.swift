@@ -80,6 +80,7 @@ public enum Replacing {
         else { return nil }
         let mine = key(me.label)
         if mine.app.isEmpty { return nil }
+        let selfLabel = split(me.label)
         let removedUnits = removed.map { Array($0.utf16) }
         let kind = Array(me.kind.utf16)
         let online = Array("online".utf16)
@@ -93,7 +94,9 @@ public enum Replacing {
             guard let seen = strictIsoMillis(e.lastSeenAt),
                   let created = strictIsoMillis(e.createdAt)
             else { continue }
-            if nowMs - seen <= quietMs { continue }
+            // A quick reinstall (the relay had to rename this phone because the old one
+            // held its name) is offered at once; anything else waits the day.
+            if nowMs - seen <= quietMs && !nameClash(selfLabel, e.label) { continue }
             if created >= selfCreated || seen >= selfCreated { continue }
             let theirs = key(e.label)
             if theirs.app != mine.app || theirs.computer != mine.computer { continue }
@@ -107,6 +110,76 @@ public enum Replacing {
             best = (e, id, seen, created)
         }
         return best?.e
+    }
+
+    /// True when `newer` carries exactly `older`'s name, or that name plus the relay's
+    /// counter: "Dia 2 · Mac" and "Dia · Mac", "S24 von Benjamin 2" and "S24 von
+    /// Benjamin". The computer halves must be equal. False when `older`'s own app name
+    /// already ends in a counter-shaped number ("Pixel 8", "Dia 2"): the dedupe continues
+    /// such a series, so a clash there cannot be told from two real devices.
+    public static func isNameClash(_ newerLabel: String, _ olderLabel: String) -> Bool {
+        nameClash(split(newerLabel), olderLabel)
+    }
+
+    private static func nameClash(_ n: (app: [UInt16], computer: [UInt16]), _ olderLabel: String) -> Bool {
+        let o = split(olderLabel)
+        if n.computer != o.computer { return false }
+        if o.app.isEmpty || stripCounter(o.app) != o.app { return false }
+        return n.app == o.app || stripCounter(n.app) == o.app
+    }
+
+    /// An old entry that a newer one with its name seems to have replaced.
+    public struct ReplacedPair<E: ReplacingCandidate> {
+        public let old: E
+        public let newer: E
+    }
+
+    /// "Replaced by Dia 2?" on the old entry's row of the device list (PLANS.md P-31
+    /// item 5). See `findReplacedOthers` in `shared/src/replacing.ts` for the rule. It
+    /// never answers or accepts the newer entry (L1): the row's only action is the
+    /// ordinary Remove of the old one, and "Keep" only hides the line on this phone.
+    public static func findReplacedOthers<E: ReplacingCandidate>(
+        viewerId: String, list: [E], removed: [String], kept: [String], nowMs: Int64
+    ) -> [ReplacedPair<E>] {
+        let viewer = Array(viewerId.utf16)
+        let removedUnits = removed.map { Array($0.utf16) }
+        let keptUnits = kept.map { Array($0.utf16) }
+        let online = Array("online".utf16)
+        var out: [(id: [UInt16], pair: ReplacedPair<E>)] = []
+        for old in list {
+            let oldId = Array(old.id.utf16)
+            if oldId == viewer || removedUnits.contains(oldId) || keptUnits.contains(oldId) { continue }
+            if Array(old.presence.utf16) == online { continue }
+            guard let oldSeen = strictIsoMillis(old.lastSeenAt),
+                  let oldCreated = strictIsoMillis(old.createdAt)
+            else { continue }
+            if nowMs - oldSeen <= quietMs { continue }
+            let oldKind = Array(old.kind.utf16)
+
+            var best: (e: E, id: [UInt16], seen: Int64, created: Int64)?
+            for n in list {
+                let id = Array(n.id.utf16)
+                if id == oldId || removedUnits.contains(id) { continue }
+                if Array(n.kind.utf16) != oldKind { continue }
+                guard let seen = strictIsoMillis(n.lastSeenAt),
+                      let created = strictIsoMillis(n.createdAt)
+                else { continue }
+                if created <= oldCreated || seen <= oldSeen { continue }
+                if nowMs - created <= quietMs { continue }
+                if !nameClash(split(n.label), old.label) { continue }
+                if let b = best {
+                    let better = seen > b.seen
+                        || (seen == b.seen && created > b.created)
+                        || (seen == b.seen && created == b.created && b.id.lexicographicallyPrecedes(id))
+                    if !better { continue }
+                }
+                best = (n, id, seen, created)
+            }
+            if let b = best { out.append((oldId, ReplacedPair(old: old, newer: b.e))) }
+        }
+        // JavaScript's sort with `<` on strings: UTF-16 code-unit order.
+        out.sort { $0.id.lexicographicallyPrecedes($1.id) }
+        return out.map(\.pair)
     }
 
     // MARK: Replace, step by step
@@ -197,6 +270,15 @@ public enum Replacing {
         return (stripCounter(normalize(app)), normalize(computer))
     }
 
+    /// Both halves normalized, the counter kept: what `isNameClash` compares.
+    private static func split(_ label: String) -> (app: [UInt16], computer: [UInt16]) {
+        let units = Array(label.utf16)
+        if let i = firstIndex(of: separator, in: units) {
+            return (normalize(Array(units[..<i])), normalize(Array(units[(i + separator.count)...])))
+        }
+        return (normalize(units), [])
+    }
+
     /// JavaScript's `indexOf` on UTF-16 code units.
     private static func firstIndex(of needle: [UInt16], in hay: [UInt16]) -> Int? {
         guard !needle.isEmpty, hay.count >= needle.count else { return nil }
@@ -220,9 +302,21 @@ public enum ReplacingCopy {
     }
 
     /// The body: the old name in full and when it was last seen. It asks; it does not
-    /// say the two are the same (L2).
-    public static func body(oldLabel: String, lastSeenAt: String, timeZone: TimeZone = .current) -> String {
+    /// say the two are the same (L2). When the old entry was seen within the last day
+    /// (offered only because the names clash, a quick reinstall), "hasn't been online
+    /// since" would name today, so it says it went offline shortly before instead.
+    public static func body(
+        oldLabel: String, lastSeenAt: String, nowMs: Int64? = nil, timeZone: TimeZone = .current
+    ) -> String {
         let millis = Replacing.strictIsoMillis(lastSeenAt) ?? 0
+        let now = nowMs ?? Int64((Date().timeIntervalSince1970 * 1000).rounded(.down))
+        if now - millis <= Replacing.quietMs {
+            return String(
+                localized: "“\(oldLabel)” went offline shortly before this phone was set up. If Tabsend was reinstalled here, replace it so links come to this phone.",
+                bundle: .module,
+                comment: "Message of the question shown right after this phone pairs, when the group holds an old copy of it that went offline minutes or hours ago (Tabsend was just reinstalled). %@ is the old device's full name, in curly quotes."
+            )
+        }
         let date = L10n.shortMonthAndDay(
             Date(timeIntervalSince1970: Double(millis) / 1000), timeZone: timeZone
         )
@@ -230,6 +324,24 @@ public enum ReplacingCopy {
             localized: "“\(oldLabel)” hasn't been online since \(date). If Tabsend was reinstalled here, replace it so links come to this phone.",
             bundle: .module,
             comment: "Message of the question shown right after this phone pairs, when the group holds an old offline copy of it. The first %@ is the old device's full name, in curly quotes; the second is the day it was last online, such as \"Oct 30\"."
+        )
+    }
+
+    /// The line under an old entry's row in the device list (PLANS.md P-31 item 5):
+    /// "Replaced by Dia 2? Not online since Nov 5." It asks; it does not say the two are
+    /// the same, and it never says "duplicate".
+    public static func replacedLine(
+        newerLabel: String, oldLastSeenAt: String, timeZone: TimeZone = .current
+    ) -> String {
+        let newName = Replacing.appNameOf(newerLabel)
+        let millis = Replacing.strictIsoMillis(oldLastSeenAt) ?? 0
+        let date = L10n.shortMonthAndDay(
+            Date(timeIntervalSince1970: Double(millis) / 1000), timeZone: timeZone
+        )
+        return String(
+            localized: "Replaced by \(newName)? Not online since \(date).",
+            bundle: .module,
+            comment: "Small line under a device in the device list, when a newer device with the same name joined later (Tabsend was probably reinstalled). Two small buttons follow: Remove and Keep. The first %@ is the newer device's name, such as \"Dia 2\"; the second is the day the old one was last online, such as \"Nov 5\"."
         )
     }
 

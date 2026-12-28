@@ -20,6 +20,7 @@ import {
 import type { ConsoleSession, HistoryEntry } from './model'
 import { InMemoryHistoryStore } from './persist'
 import {
+  loadKeptDevices,
   loadNewDeviceWatch,
   loadPairingVouch,
   loadSession,
@@ -764,13 +765,29 @@ describe('"Is this console replacing Web console?" (PLANS.md P-31 item 2)', () =
       label: 'Web console',
       appName: 'Web console',
       lastSeenAt: '2026-07-30T08:00:00.000Z',
+      recent: false,
     })
   })
 
-  it('asks nothing when the old one was online in the last day', async () => {
+  it('asks about a quick reinstall too, marked recent so the card does not say "since"', async () => {
     const { controller } = await pair(() => [
       self(),
       makeEndpoint({ ...old(), lastSeenAt: '2026-08-05T00:00:00.000Z' as never }),
+    ])
+    expect(controller.replaceOffer.get()).toMatchObject({
+      endpointId: 'console-old',
+      recent: true,
+    })
+  })
+
+  it('asks nothing when the old one was online in the last day and its name has a number', async () => {
+    const { controller } = await pair(() => [
+      self(),
+      makeEndpoint({
+        ...old(),
+        label: 'Web console 3',
+        lastSeenAt: '2026-08-05T00:00:00.000Z' as never,
+      }),
     ])
     expect(controller.replaceOffer.get()).toBeNull()
   })
@@ -827,5 +844,64 @@ describe('"Is this console replacing Web console?" (PLANS.md P-31 item 2)', () =
     controller.keepBoth()
     expect(controller.replaceOffer.get()).toBeNull()
     expect(calls).toEqual([])
+  })
+})
+
+describe('"Replaced by Web console 2?" on the old row (PLANS.md P-31 item 5)', () => {
+  const DAY = 24 * 3_600_000
+  const iso = (ms: number) => new Date(ms).toISOString() as never
+  const group = (): Endpoint[] => [
+    makeEndpoint({
+      id: 'console-1' as EndpointId,
+      label: 'My console',
+      kind: 'console',
+      presence: 'online',
+      lastSeenAt: NOW_ISO as never,
+      createdAt: iso(NOW - 90 * DAY),
+    }),
+    makeEndpoint({
+      id: 'pixel-old' as EndpointId,
+      label: 'Pixel',
+      kind: 'mobile',
+      presence: 'offline',
+      lastSeenAt: iso(NOW - 5 * DAY),
+      createdAt: iso(NOW - 60 * DAY),
+    }),
+    makeEndpoint({
+      id: 'pixel-new' as EndpointId,
+      label: 'Pixel 2',
+      kind: 'mobile',
+      presence: 'offline',
+      lastSeenAt: iso(NOW - DAY / 2),
+      createdAt: iso(NOW - 4 * DAY),
+    }),
+  ]
+
+  function controllerWith(kv: MemoryKv): Controller {
+    saveSession(session, kv)
+    const controller = new Controller({
+      kv,
+      store: new InMemoryHistoryStore(),
+      now: () => NOW,
+    })
+    controller.session.set(session)
+    controller.endpoints.set(group())
+    return controller
+  }
+
+  it('pairs the old entry with the newer one', () => {
+    const controller = controllerWith(new MemoryKv())
+    expect([...controller.replacedByOld()].map(([id, n]) => [id, n.id])).toEqual([
+      ['pixel-old', 'pixel-new'],
+    ])
+  })
+
+  it('Keep hides it, is kept across a reload, and sends nothing', () => {
+    const kv = new MemoryKv()
+    const controller = controllerWith(kv)
+    controller.keepReplaced('pixel-old')
+    expect(controller.replacedByOld().size).toBe(0)
+    expect(loadKeptDevices(session.endpointId, kv)).toEqual(['pixel-old'])
+    expect(loadKeptDevices('another-pairing', kv)).toEqual([])
   })
 })

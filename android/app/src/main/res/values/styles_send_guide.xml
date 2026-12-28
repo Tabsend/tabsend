@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- "How to send from this phone" (PLANS.md P-32): the guide screen and the hints on Home.
+     In a file of their own, so they never meet another change to styles.xml. -->
+<resources>
+
+    <!-- One of the guide's three tabs: a segment of an outlined, fully round group; tonal with a
+         check mark when picked (the check is set in code, on the picked one only). -->
+    <style name="Widget.Tabsend.Button.GuideTab" parent="Widget.Material3.Button.OutlinedButton">
+        <item name="android:textAllCaps">false</item>
+        <item name="android:textAppearance">@style/TextAppearance.Material3.LabelLarge</item>
+        <item name="android:textColor">@color/ts_guide_tab_text</item>
+        <item name="backgroundTint">@color/ts_guide_tab_background</item>
+        <item name="strokeColor">@color/ts_outline</item>
+        <item name="iconTint">@color/ts_on_tonal</item>
+        <item name="iconSize">16dp</item>
+        <item name="iconPadding">6dp</item>
+        <item name="iconGravity">textStart</item>
+        <item name="android:paddingStart">6dp</item>
+        <item name="android:paddingEnd">6dp</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:ellipsize">end</item>
+    </style>
+
+    <!-- A step's number on the guide: a 28dp tonal disc. -->
+    <style name="Widget.Tabsend.GuideStepNumber" parent="">
+        <item name="android:layout_width">28dp</item>
+        <item name="android:layout_height">28dp</item>
+        <item name="android:background">@drawable/bg_icon_container</item>
+        <item name="android:gravity">center</item>
+        <item name="android:importantForAccessibility">no</item>
+        <item name="android:textAppearance">@style/TextAppearance.Material3.LabelLarge</item>
+        <item name="android:textColor">@color/ts_on_tonal</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+
+    <!-- A step's sentence on the guide, beside its number. -->
+    <style name="Widget.Tabsend.GuideStepText" parent="">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:layout_marginStart">12dp</item>
+        <item name="android:paddingTop">3dp</item>
+        <item name="android:textAppearance">@style/TextAppearance.Tabsend.Body</item>
+    </style>
+
+    <!-- A blank app in the drawing's rows: a 52dp disc. -->
+    <style name="Widget.Tabsend.SketchApp" parent="">
+        <item name="android:layout_width">52dp</item>
+        <item name="android:layout_height">52dp</item>
+        <item name="android:background">@drawable/bg_sketch_circle</item>
+    </style>
+
+    <!-- A blank app's name under it. -->
+    <style name="Widget.Tabsend.SketchName" parent="">
+        <item name="android:layout_width">34dp</item>
+        <item name="android:layout_height">6dp</item>
+        <item name="android:layout_marginTop">7dp</item>
+        <item name="android:background">@drawable/bg_sketch_bar</item>
+    </style>
+
+    <!-- A label in the drawing: 11sp, centred. -->
+    <style name="TextAppearance.Tabsend.SketchLabel" parent="TextAppearance.Material3.LabelSmall">
+        <item name="android:textSize">11sp</item>
+        <item name="android:textColor">?attr/colorOnSurface</item>
+    </style>
+</resources>

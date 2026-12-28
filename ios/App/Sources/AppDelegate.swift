@@ -24,6 +24,9 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
         // and it may deliver a DIFFERENT one than last time, so it is made at every
         // launch rather than once at pairing.
         RemoteNotifications.registerIfEnabled()
+        // The words iOS shows for a link on a locked screen that hides previews. Registered
+        // at every launch, because the phone's language may have changed since the last one.
+        Task { await LinkNotification.registerCategory() }
         return true
     }
 

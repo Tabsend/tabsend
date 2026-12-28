@@ -67,6 +67,8 @@ object InAppAsks {
      *   showed the paired Home 30 days ago and the group has 2 or more devices.
      * - Hidden for a year after [dismissedAt]; a review ask in this session, or within 14 days
      *   either way, keeps it away.
+     * - The "Put Tabsend first" tip goes first (P-32 item 4): while it has shown in this session
+     *   ([pinTipThisSession]), the box waits, so the home screen holds one card at a time.
      */
     fun shareBox(
         now: Long,
@@ -78,8 +80,9 @@ object InAppAsks {
         lastReviewAskAt: Long?,
         reviewAskedThisSession: Boolean,
         relayIsHosted: Boolean = false,
+        pinTipThisSession: Boolean = false,
     ): ShareVariant? {
-        if (reviewAskedThisSession) return null
+        if (reviewAskedThisSession || pinTipThisSession) return null
         if (within(now, dismissedAt, SHARE_HIDDEN_DAYS)) return null
         if (within(now, lastReviewAskAt, GAP_BETWEEN_ASKS_DAYS)) return null
         return when (plan) {
@@ -95,6 +98,7 @@ object InAppAsks {
     /**
      * Whether Google's review card may be asked for now. Called after a successful send, never
      * at launch. [askTimes] holds every earlier ask. No pre-question is shown before the card.
+     * Not in a session that showed the "Put Tabsend first" tip ([pinTipThisSession], P-32 item 4).
      */
     fun mayAskForReview(
         now: Long,
@@ -105,9 +109,10 @@ object InAppAsks {
         shareBoxShownThisSession: Boolean,
         lastSendSucceeded: Boolean,
         errorShowing: Boolean,
+        pinTipThisSession: Boolean = false,
     ): Boolean {
         if (!lastSendSucceeded || errorShowing) return false
-        if (shareBoxShownThisSession) return false
+        if (shareBoxShownThisSession || pinTipThisSession) return false
         if (firstHomeAt == null || now - firstHomeAt < REVIEW_AFTER_DAYS * DAY_MS) return false
         if (deviceCount < MIN_DEVICES) return false
         val last = askTimes.maxOrNull()

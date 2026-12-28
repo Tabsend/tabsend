@@ -46,7 +46,9 @@ describe('the console speaks the language of the browser when a catalog exists',
   })
 
   it('fills in names and counts, with the plural forms of the language', () => {
-    expect(t('devices.lastSeen.ago', { ago: '5m ago' })).toBe('last seen 5m ago')
+    expect(t('devices.vanished.title', { device: 'Pixel 9' })).toBe(
+      'Pixel 9 joined, then disappeared',
+    )
     expect(t('history.batch.heading', { count: 1 })).toBe('1 tab')
     expect(t('history.batch.heading', { count: 3 })).toBe('3 tabs')
     expect(t('time.minutes', { count: 5 })).toBe('5m ago')

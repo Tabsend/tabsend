@@ -63,7 +63,7 @@ let probeAnswer: RelayProbe | undefined
 let stateFails: false | 'worded' | 'unexpected' = false
 
 function row(endpointId: string, label: string, isSelf = false): DeviceRow {
-  return { endpointId, label, isSelf, online: true, presenceKnown: true, presenceLabel: 'online' }
+  return { endpointId, label, isSelf, stale: false }
 }
 
 const devices: DevicesView = {
@@ -86,7 +86,6 @@ function target(id: string, label: string): ChooserRow {
     isPrimary: false,
     isRecent: false,
     stale: false,
-    presenceKnown: true,
   }
 }
 

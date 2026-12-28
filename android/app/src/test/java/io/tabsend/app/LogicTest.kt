@@ -1,6 +1,7 @@
 package io.tabsend.app
 
 import io.tabsend.app.logic.Chooser
+import io.tabsend.app.logic.DeviceProblem
 import io.tabsend.app.logic.Feedback
 import io.tabsend.app.logic.Labels
 import io.tabsend.app.logic.Mru
@@ -94,35 +95,44 @@ class LogicTest {
         val rows = Chooser.build(endpoints, "self", SourcePrefs(), ms("2026-07-18T12:00:00.000Z"))
         assertEquals(1, rows.size)
         assertTrue(rows.first().stale)
-        assertFalse(rows.first().online)
+    }
+
+    // --- Device row status: only problems (owner ruling 2026-11-12) ----------
+
+    @Test
+    fun `a healthy device has no status, online or not`() {
+        val now = ms("2026-07-18T12:00:00.000Z")
+        assertNull(Chooser.problemFor(ep("on", presence = "online"), now))
+        assertNull(Chooser.problemFor(ep("off", presence = "offline", lastSeenAt = "2026-07-18T09:00:00.000Z"), now))
+        assertNull(Chooser.problemFor(ep("self"), now, isSelf = true))
     }
 
     @Test
-    fun `chooser keeps presence while the snapshot is recent`() {
+    fun `a device not open for 31 days says Not used in 30 days`() {
         val now = ms("2026-07-18T12:00:00.000Z")
-        val endpoints = listOf(ep("self"), ep("other", presence = "online"))
-        val rows = Chooser.build(endpoints, "self", SourcePrefs(), now, fetchedAtMs = now - 30_000)
-        assertTrue(rows.first().presenceKnown)
-        assertTrue(rows.first().online)
+        val old = ep("old", presence = "offline", lastSeenAt = "2026-06-17T12:00:00.000Z")
+        val problem = Chooser.problemFor(old, now)
+        assertEquals(DeviceProblem.NOT_USED, problem)
+        assertEquals("Not used in 30 days", EN.string(problem!!.text))
+        assertFalse(problem.danger)
+        // Twenty-nine days is not yet a problem, and a device open right now never is.
+        assertNull(Chooser.problemFor(ep("recent", presence = "offline", lastSeenAt = "2026-06-19T12:00:00.000Z"), now))
+        assertNull(Chooser.problemFor(old.copy(presence = "online"), now))
     }
 
-    // A relay that has not answered in two hours cannot vouch for anyone being
-    // online; the row says unknown rather than repeating the last green dot.
     @Test
-    fun `chooser drops presence once the snapshot outlives the online window`() {
+    fun `problems keep their order - uninstalled, paused, then not used`() {
         val now = ms("2026-07-18T12:00:00.000Z")
-        val endpoints = listOf(ep("self"), ep("other", presence = "online"))
-        val rows = Chooser.build(endpoints, "self", SourcePrefs(), now, fetchedAtMs = now - 2 * 60 * 60 * 1000)
-        assertFalse(rows.first().presenceKnown)
-        assertFalse(rows.first().online)
-    }
-
-    // A cache written before the timestamp existed. Unknown is the safe reading.
-    @Test
-    fun `chooser treats a missing snapshot time as unknown`() {
-        val now = ms("2026-07-18T12:00:00.000Z")
-        val rows = Chooser.build(listOf(ep("self"), ep("other", presence = "online")), "self", SourcePrefs(), now, fetchedAtMs = 0L)
-        assertFalse(rows.first().presenceKnown)
+        val old = ep("old", presence = "offline", lastSeenAt = "2026-01-01T00:00:00.000Z")
+        val gone = old.copy(uninstalledAt = "2026-07-01T00:00:00.000Z")
+        assertEquals(DeviceProblem.UNINSTALLED, Chooser.problemFor(gone, now, paused = true))
+        assertEquals("Uninstalled", EN.string(DeviceProblem.UNINSTALLED.text))
+        assertTrue(DeviceProblem.UNINSTALLED.danger)
+        assertEquals(DeviceProblem.PAUSED, Chooser.problemFor(old, now, paused = true))
+        assertEquals(DeviceProblem.NOT_USED, Chooser.problemFor(old, now))
+        // This phone's own row is only ever paused.
+        assertNull(Chooser.problemFor(gone, now, isSelf = true))
+        assertEquals(DeviceProblem.PAUSED, Chooser.problemFor(gone, now, isSelf = true, paused = true))
     }
 
     // --- Sharing Shortcuts (Direct Share) ------------------------------------
@@ -309,8 +319,7 @@ class LogicTest {
 
     @Test
     fun `feedback lines match the copy rules`() {
-        assertEquals("Sent to Pixel 8", Feedback.sentOnline(EN, "Pixel 8"))
-        assertEquals("Sent to Pixel 8 — opens when it wakes", Feedback.sentOffline(EN, "Pixel 8"))
+        assertEquals("Sent to Pixel 8", Feedback.sent(EN, "Pixel 8"))
         assertEquals("No connection — will send when you're back online", Feedback.sourceOffline(EN))
         assertEquals("Couldn't send — check Tabsend is still linked", Feedback.hardError(EN))
     }

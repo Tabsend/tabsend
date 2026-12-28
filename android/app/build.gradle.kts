@@ -1,3 +1,5 @@
+import org.gradle.api.artifacts.component.ModuleComponentIdentifier
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -7,7 +9,17 @@ plugins {
 /**
  * Marketing version. Bump by hand for a real release.
  */
-val appVersion = "0.12.0"
+val appVersion = "0.12.2"
+
+/**
+ * The F-Droid build's versionCode, written out by hand [PLANS.md P-37]. F-Droid reads the
+ * version from the source and checks it against the APK it builds, so it cannot come from CI
+ * or from the commit count the way the other builds' does. major * 10000 + minor * 100 +
+ * patch of [appVersion], so it only grows. `FdroidBuildTest` fails when the two disagree,
+ * so a bump of [appVersion] cannot forget this line. F-Droid's recipe reads both lines from
+ * this file (`UpdateCheckData`, docs/FDROID.md).
+ */
+val fdroidVersionCode = 1202
 
 /**
  * Build identity. Builds are installed by downloading the CI artifact — there is no
@@ -23,37 +35,37 @@ val ciRunNumber = (System.getenv("GITHUB_RUN_NUMBER") ?: "").toIntOrNull()
 val gitSha = (System.getenv("GITHUB_SHA") ?: "").take(7)
 
 /**
- * Google Play builds are made on the owner's Mac by `tools/build-play-bundle.sh`, never in
- * CI: they are signed with the upload key, which stays on that Mac. The script sets the
- * versionCode to the commit count of the build's commit, which only grows along `main`,
- * so every upload is newer than the last, as Play requires. Play installs and GitHub APKs
- * are signed with different keys, so neither ever updates the other and their numbers
- * need not line up.
+ * Two store builds come out of this one source tree (flavour dimension `store`, PLANS.md P-37):
+ *  - `play`: Google Play, GitHub and the owner's own installs. Carries Firebase Messaging for
+ *    Google push and the Play Billing library for Google's link-out (see the `playImplementation`
+ *    lines below).
+ *  - `fdroid`: F-Droid. No Google library of any kind, which F-Droid requires. Its code for the
+ *    two places the Play build talks to Google is a plain stand-in in `src/fdroid`.
+ * `checkFdroidClasspath` fails the build if a Google library ever reaches the F-Droid one.
+ *
+ * Google Play builds are made by `tools/release-play.sh`, never in CI: the bundle is built
+ * unsigned on the mini PC (`tools/build-play-bundle-minipc.sh`) and signed on the owner's
+ * Mac (`tools/sign-play-bundle.sh`), because the upload key stays on that Mac. The build
+ * sets the versionCode to the commit count of the build's commit, which only grows along
+ * `main`, so every upload is newer than the last, as Play requires. Play installs and
+ * GitHub APKs are signed with different keys, so neither ever updates the other and their
+ * numbers need not line up.
  */
 val playVersionCode = (System.getenv("TABSEND_PLAY_VERSION_CODE") ?: "").toIntOrNull()
 val playSha = (System.getenv("TABSEND_PLAY_SHA") ?: "").take(7)
 
 /**
- * Stable signing identity for CI artifacts. Android refuses to install an APK over
- * an existing one signed by a different key, and a plain `assembleDebug` uses the
- * auto-generated `~/.android/debug.keystore` — which on an ephemeral CI runner is a
- * fresh random key every run. That made every download an uninstall-and-re-pair
- * (dogfood 2026-07-28).
- *
- * The keystore is injected by the workflow from repository secrets; it is never
- * committed. When the variables are absent (any local build) we fall back to the
- * default debug keystore, so nothing extra is needed to build on a laptop.
- */
-/**
- * Google push, configured at build time or absent [P-11].
+ * Google push, configured at build time or absent [P-11]. Play flavour only: the F-Droid
+ * flavour has none of this code or these values.
  *
  * There is deliberately NO `com.google.gms.google-services` plugin and no
  * `google-services.json` in this repo. That plugin fails the build when the file is
  * missing, which would make a Firebase project a prerequisite for compiling Tabsend at
  * all — for everyone, including contributors who will never touch push. Firebase is
  * initialised in code instead, from these four values, and when they are blank the app
- * has no Google push and says so on screen. ONE apk serves both cases; there is no
- * flavour, and a Google-free phone loses nothing.
+ * has no Google push and says so on screen. A Play-flavour apk serves both cases, and a
+ * Google-free phone loses nothing; a phone that wants no Google at all installs the F-Droid
+ * flavour, which carries no Google library.
  *
  * All four come out of the `google-services.json` Firebase generates:
  *   APP_ID    → client[0].client_info.mobilesdk_app_id
@@ -74,6 +86,18 @@ fun fcmValue(name: String) = System.getenv(name)?.trim().orEmpty()
  */
 val wakeForwarderUrl = System.getenv("TABSEND_WAKE_FORWARDER_URL")?.trim().orEmpty()
 
+/**
+ * Stable signing identity for CI artifacts (the Play flavour's debug build; F-Droid signs its
+ * own build with its own key). Android refuses to install an APK over
+ * an existing one signed by a different key, and a plain `assembleDebug` uses the
+ * auto-generated `~/.android/debug.keystore` — which on an ephemeral CI runner is a
+ * fresh random key every run. That made every download an uninstall-and-re-pair
+ * (dogfood 2026-07-28).
+ *
+ * The keystore is injected by the workflow from repository secrets; it is never
+ * committed. When the variables are absent (any local build) we fall back to the
+ * default debug keystore, so nothing extra is needed to build on a laptop.
+ */
 val signingStoreFile = System.getenv("TABSEND_KEYSTORE_FILE")?.takeIf { it.isNotBlank() }
 val signingStorePassword = System.getenv("TABSEND_KEYSTORE_PASSWORD") ?: ""
 val signingKeyAlias = System.getenv("TABSEND_KEY_ALIAS") ?: ""
@@ -94,12 +118,32 @@ android {
             ciRunNumber != null -> "$appVersion (build $ciRunNumber)"
             else -> "$appVersion (local dev build)"
         }
+    }
 
-        buildConfigField("String", "FCM_APP_ID", "\"${fcmValue("TABSEND_FCM_APP_ID")}\"")
-        buildConfigField("String", "FCM_PROJECT_ID", "\"${fcmValue("TABSEND_FCM_PROJECT_ID")}\"")
-        buildConfigField("String", "FCM_API_KEY", "\"${fcmValue("TABSEND_FCM_API_KEY")}\"")
-        buildConfigField("String", "FCM_SENDER_ID", "\"${fcmValue("TABSEND_FCM_SENDER_ID")}\"")
-        buildConfigField("String", "WAKE_FORWARDER_URL", "\"$wakeForwarderUrl\"")
+    flavorDimensions += "store"
+    productFlavors {
+        create("play") {
+            dimension = "store"
+            buildConfigField("String", "FCM_APP_ID", "\"${fcmValue("TABSEND_FCM_APP_ID")}\"")
+            buildConfigField("String", "FCM_PROJECT_ID", "\"${fcmValue("TABSEND_FCM_PROJECT_ID")}\"")
+            buildConfigField("String", "FCM_API_KEY", "\"${fcmValue("TABSEND_FCM_API_KEY")}\"")
+            buildConfigField("String", "FCM_SENDER_ID", "\"${fcmValue("TABSEND_FCM_SENDER_ID")}\"")
+            buildConfigField("String", "WAKE_FORWARDER_URL", "\"$wakeForwarderUrl\"")
+        }
+        create("fdroid") {
+            dimension = "store"
+            // F-Droid checks the APK's version against the source, so both are fixed here and
+            // never come from the CI run number or the commit count [P-37].
+            versionCode = fdroidVersionCode
+            versionName = appVersion
+        }
+    }
+
+    dependenciesInfo {
+        // Google signs a block listing the app's libraries into every APK, which only Google can
+        // read; F-Droid's scanner flags it and an open-source build has no use for it. The Play
+        // bundle keeps its own copy (includeInBundle is left alone).
+        includeInApk = false
     }
 
     if (signingStoreFile != null) {
@@ -134,9 +178,15 @@ android {
             if (signingStoreFile != null) {
                 signingConfig = signingConfigs.getByName("tabsend")
             }
-            // v1 dogfood ships debug builds; keep release un-shrunk so the
-            // hand-rolled crypto + reflection-free serialization never get stripped.
-            isMinifyEnabled = false
+            // The release build is the Google Play build (and F-Droid's, which is the same code
+            // without Google's libraries). R8 shrinks and renames the code and
+            // drops unused resources (PLANS.md P-34: Play asks for 25% or more obfuscation).
+            // The few things reached by name are kept in proguard-rules.pro. Unit tests run on
+            // the debug build, so a release build is tried on an emulator before each release
+            // (RELEASE_CHECKLIST.md §6). The bundle carries the mapping file for Play's crash
+            // reports. The GitHub test APK is the debug build and is not shrunk.
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
@@ -157,6 +207,14 @@ android {
         // VERSION_NAME so the installed build can identify itself on-screen.
         buildConfig = true
     }
+    packaging {
+        resources {
+            // Bouncy Castle and jspecify (which Material 1.14.0 brings in) both ship this
+            // OSGi descriptor for Java 9; Android never reads it, and two copies stop the
+            // build (P-34).
+            excludes += "META-INF/versions/9/OSGI-INF/MANIFEST.MF"
+        }
+    }
     testOptions {
         unitTests {
             // Pure-JVM logic is Android-free; this only guards the odd stub call.
@@ -168,7 +226,7 @@ android {
 dependencies {
     implementation("androidx.core:core-ktx:1.13.1")
     implementation("androidx.appcompat:appcompat:1.7.0")
-    implementation("com.google.android.material:material:1.12.0")
+    implementation("com.google.android.material:material:1.14.0")
     implementation("androidx.constraintlayout:constraintlayout:2.1.4")
     implementation("androidx.work:work-runtime-ktx:2.9.1")
     // Direct Share back-compat. On API 30+ the system reads Sharing Shortcuts
@@ -179,24 +237,10 @@ dependencies {
     // The sign-up and account pages open in a Custom Tab, a sheet over the app in the
     // person's own browser (PLANS.md P-19). Nothing is sent to Google by this library.
     implementation("androidx.browser:browser:1.8.0")
-    // Google Play's link-out program (PLANS.md P-19): in the Play build, a tap that leads to the
-    // account site's sign-up or account page goes through Google's own call, which shows Google's
-    // notice and hands back the token the account site reports with. Used ONLY for that: no
-    // product, no purchase, no purchases listener. A build that is not from Play, or a phone with
-    // no Play Store, gets BILLING_UNAVAILABLE and shows no account door. Debug builds never touch it.
-    implementation("com.android.billingclient:billing:8.3.0")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.4")
     // App-visible tracking for the WS fast path [0015] (connect while any of our
     // screens is in front; StreamService keeps it up in the background when opted in).
     implementation("androidx.lifecycle:lifecycle-process:2.8.4")
-
-    // Google push, so instant delivery need not hold a foreground service and its
-    // permanent notification [P-11]. Present in every build and USED only when the four
-    // FCM_* values above are set AND the phone has Play Services AND the user has not
-    // opted out — a degoogled phone runs this apk unchanged and falls back to the
-    // foreground service. The messaging library is what talks to Google; the credential
-    // that can send a push is on the forwarder, never here.
-    implementation("com.google.firebase:firebase-messaging:24.0.3")
 
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.6.3")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
@@ -216,6 +260,25 @@ dependencies {
     // Services / ML Kit dependency.
     implementation("com.journeyapps:zxing-android-embedded:4.3.0")
 
+    // ---- Google libraries: the Play flavour ONLY [PLANS.md P-37] ----
+    // Keep each on ONE line, and keep this block marked: F-Droid's recipe deletes these lines
+    // before it scans the source (docs/FDROID.md), and `checkFdroidClasspath` proves the F-Droid
+    // build holds none of them.
+    //
+    // Google Play's link-out program (PLANS.md P-19): a tap that leads to the account site's
+    // sign-up or account page goes through Google's own call, which shows Google's notice and
+    // hands back the token the account site reports with. Used ONLY for that: no product, no
+    // purchase, no purchases listener. A phone with no Play Store gets BILLING_UNAVAILABLE and
+    // shows no account door. Debug builds never touch it.
+    "playImplementation"("com.android.billingclient:billing:8.3.0")
+    // Google push, so instant delivery need not hold a foreground service and its permanent
+    // notification [P-11]. USED only when the four FCM_* values above are set AND the phone has
+    // Play Services AND the user has not opted out: a degoogled phone runs this apk unchanged
+    // and falls back to the foreground service. The messaging library is what talks to Google;
+    // the credential that can send a push is on the forwarder, never here.
+    "playImplementation"("com.google.firebase:firebase-messaging:24.0.3")
+    // ---- end of the Google libraries ----
+
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.jetbrains.kotlin:kotlin-test:1.9.24")
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.8.1")
@@ -223,4 +286,41 @@ dependencies {
     // language's date style and plural categories are tested for real instead of by a stand-in
     // (docs/L10N.md, rules 4 and 5). Tests only; the app uses the platform's own copy.
     testImplementation("com.ibm.icu:icu4j:71.1")
+}
+
+/**
+ * The F-Droid build holds no Google library [PLANS.md P-37]. F-Droid refuses an app that does,
+ * and a library that came in through another library would not show in the lines above, so this
+ * reads the finished list of everything the F-Droid release build packs and fails on any Google
+ * service group. Run: `./gradlew :app:checkFdroidClasspath` (the F-Droid release build and CI
+ * run it too).
+ */
+tasks.register("checkFdroidClasspath") {
+    group = "verification"
+    description = "Fails if the F-Droid build pulls in a Google service library."
+    doLast {
+        val googleGroups = listOf(
+            "com.google.firebase",
+            "com.google.android.gms",
+            "com.google.android.play",
+            "com.google.android.datatransport",
+            "com.google.android.libraries",
+            "com.google.mlkit",
+            "com.android.billingclient",
+        )
+        val found = project.configurations.getByName("fdroidReleaseRuntimeClasspath")
+            .incoming.resolutionResult.allComponents
+            .mapNotNull { it.id as? ModuleComponentIdentifier }
+            .filter { it.group in googleGroups }
+            .map { "${it.group}:${it.module}:${it.version}" }
+            .sorted()
+        if (found.isNotEmpty()) {
+            throw GradleException(
+                "The F-Droid build must hold no Google library, but it packs: " +
+                    found.joinToString(", ") +
+                    ". Move the dependency to playImplementation (build.gradle.kts, PLANS.md P-37).",
+            )
+        }
+        println("F-Droid classpath is free of Google service libraries.")
+    }
 }

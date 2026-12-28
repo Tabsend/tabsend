@@ -136,3 +136,38 @@ describe('createWsClient dead-connection check', () => {
     expect(FakeSocket.all).toHaveLength(2)
   })
 })
+
+describe('createWsClient state signals [2026-11-13]', () => {
+  it('says when a socket opens, and when the relay answers', () => {
+    const onOpen = vi.fn()
+    const onAlive = vi.fn()
+    const client = createWsClient({ onEvent: vi.fn(), onOpen, onAlive })
+    client.applyConfig({ relayUrl: 'https://relay.example', deviceToken: 'tok' })
+    socketAt(0).open()
+    expect(onOpen).toHaveBeenCalledTimes(1)
+    expect(onAlive).not.toHaveBeenCalled()
+    // Every pong counts, though pongs are never handed on as events.
+    vi.advanceTimersByTime(3 * PING_MS)
+    expect(onAlive).toHaveBeenCalledTimes(3)
+  })
+
+  it('backs off from a relay that opens the socket and then closes it at once', () => {
+    const onOpen = vi.fn()
+    const client = createWsClient({ onEvent: vi.fn(), onOpen })
+    client.applyConfig({ relayUrl: 'https://relay.example', deviceToken: 'tok' })
+    // A connection cap: open, then close before any answer, over and over for a minute.
+    const start = Date.now()
+    while (Date.now() - start < 60_000) {
+      const ws = FakeSocket.all[FakeSocket.all.length - 1]
+      if (ws && ws.readyState === FakeSocket.CONNECTING) {
+        ws.open()
+        ws.readyState = FakeSocket.CLOSED
+        ws.emit('close')
+      }
+      vi.advanceTimersByTime(250)
+    }
+    // 1, 2, 4, 8, 16, 30 s (plus jitter): a handful, not one a second.
+    expect(FakeSocket.all.length).toBeLessThanOrEqual(7)
+    expect(onOpen.mock.calls.length).toBeLessThanOrEqual(7)
+  })
+})

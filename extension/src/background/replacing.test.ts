@@ -58,7 +58,18 @@ describe('replacing (PLANS.md P-31 item 2)', () => {
       label: 'Dia · MacBook Pro M1 Pro',
       appName: 'Dia',
       lastSeenAt: '2026-10-30T08:00:00.000Z',
+      recent: false,
     })
+  })
+
+  it('marks a quick reinstall as recent, so the body does not say "since" today', async () => {
+    const quick = ep({
+      id: 'old',
+      label: 'Dia · MacBook Pro M1 Pro',
+      lastSeenAt: '2026-11-09T11:45:00.000Z',
+    })
+    vi.mocked(fetchEndpoints).mockResolvedValue([me, quick])
+    await expect(replaceOffer()).resolves.toMatchObject({ endpointId: 'old', recent: true })
   })
 
   it('never offers a device this browser removed', async () => {

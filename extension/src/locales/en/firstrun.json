@@ -87,6 +87,10 @@
     "message": "“{old}” hasn't been online since {date}. If Tabsend was reinstalled here, replace it so links come to this browser.",
     "description": "Setup page, replace box: text under the heading. {old} is the old entry's whole name, such as “Dia · MacBook Pro M1 Pro”. {date} is a month and day, such as “October 30”."
   },
+  "firstrun.replace.bodyRecent": {
+    "message": "“{old}” went offline shortly before this browser was set up. If Tabsend was reinstalled here, replace it so links come to this browser.",
+    "description": "Setup page, replace box: text under the heading, instead of firstrun.replace.body when the old entry was online within the last day (a quick reinstall: the old one went offline minutes before this browser paired). {old} is the old entry's whole name, such as “Dia · MacBook Pro M1 Pro”. Same wording as firstrun.replace.body after the first sentence."
+  },
   "firstrun.replace.confirm": {
     "message": "Replace {app}",
     "description": "Setup page, replace box: main button. Removes the old entry from the group and gives this browser its name. {app} is the browser name, such as “Dia”. Short."

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The card the share-sheet drawing sits on (P-32): the lowest surface, radius 16. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <solid android:color="@color/ts_container_lowest" />
+    <corners android:radius="16dp" />
+</shape>

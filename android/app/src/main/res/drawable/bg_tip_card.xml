@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The "Put Tabsend first" tip on Home (P-32 item 4): the lowest surface, a tonal frame, radius 16. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <solid android:color="@color/ts_container_lowest" />
+    <corners android:radius="16dp" />
+    <stroke android:width="1dp" android:color="@color/ts_tonal" />
+</shape>

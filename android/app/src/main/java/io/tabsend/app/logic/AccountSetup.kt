@@ -7,7 +7,8 @@ package io.tabsend.app.logic
  *
  * Nothing here is about buying anything. The app is free and sells nothing. Google's billing
  * library is in the Play build for one thing only, the link-out program ([LinkOut]); this
- * object only decides what the first screen and Settings show.
+ * object only decides what the first screen and Settings show. The F-Droid build has no Google
+ * library at all and no such program: its door always shows (PLANS.md P-37).
  */
 object AccountSetup {
 
@@ -21,7 +22,8 @@ object AccountSetup {
      * when Google itself says the link-out is available to this person ([linkOutAvailable], from
      * `PlayLinkOut`): that is Google's own answer on country and enrollment, which is why the
      * phone's network and SIM are no longer looked at. A debug build, which is the GitHub test
-     * APK, shows it everywhere so the flow can be tried.
+     * APK, shows it everywhere so the flow can be tried. The F-Droid build is no Google Play
+     * build and answers yes at once (`FdroidLinkOut`; owner ruling 2026-11-16, P-37).
      */
     fun allowsAccountSetup(debugBuild: Boolean, linkOutAvailable: Boolean): Boolean =
         debugBuild || linkOutAvailable

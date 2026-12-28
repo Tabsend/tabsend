@@ -472,10 +472,22 @@ class Store private constructor(private val prefs: SharedPreferences) {
         announcedNeverArrived = transform(announcedNeverArrived)
     }
 
+    /**
+     * Old device ids the person answered "Keep" for under "Replaced by …?" (PLANS.md P-31
+     * item 5): the line stays hidden for them on this phone. Only this phone's choice;
+     * nothing about it is sent to the relay. Wiped with the pairing, like the device list.
+     */
+    var keptReplaced: List<String>
+        get() = prefs.getString(K_KEPT_REPLACED, null)
+            ?.let { runCatching { json.decodeFromString(ListSerializer(String.serializer()), it) }.getOrNull() }
+            ?: emptyList()
+        set(value) = prefs.edit()
+            .putString(K_KEPT_REPLACED, json.encodeToString(ListSerializer(String.serializer()), value))
+            .apply()
+
     // --- last-known group endpoints (so the share chooser works offline) ---
     // Writing the list also stamps WHEN it came from the relay: every writer has
-    // just completed a listEndpoints, and `presence` is the part of the snapshot
-    // that decays (see Chooser.presenceKnown). 0 means never recorded.
+    // just completed a listEndpoints. 0 means never recorded.
     var cachedEndpoints: List<Endpoint>
         get() = prefs.getString(K_ENDPOINTS, null)
             ?.let { json.decodeFromString(ListSerializer(Endpoint.serializer()), it) }
@@ -612,37 +624,42 @@ class Store private constructor(private val prefs: SharedPreferences) {
         }.apply()
 
     /**
-     * This phone's number for account links (review AL1, AL3): made on the first account sheet,
-     * reused by every sheet after it, and good for [io.tabsend.app.logic.AccountSetup.PENDING_WINDOW_MS]
-     * from the last time a sheet asked for it. The sheets send it to the account site and the app
-     * sends it back when it uses an emailed link, so a link made for another phone fails. Kept
-     * until the pairing finishes ([forgetPhoneNumber]) and wiped with it ([clear]).
+     * This phone's link nonce for account links (review AL1, AL3): a random number, made on the
+     * first account sheet, reused by every sheet after it, and good for
+     * [io.tabsend.app.logic.AccountSetup.PENDING_WINDOW_MS] from the last time a sheet asked for
+     * it. The sheets send it to the account site and the app sends it back when it uses an emailed
+     * link, so a link made for another phone fails. Kept until the pairing finishes
+     * ([forgetLinkNonce]) and wiped with it ([clear]).
+     *
+     * Never name it a phone number, in code or in the stored key: Google Play's scan of 0.12.1
+     * read the old name `phoneNumber` as a phone number the app sends and blocked the release
+     * until the data safety form declared one (2026-11-13).
      */
     @Synchronized
-    fun phoneNumber(now: Long = System.currentTimeMillis()): String {
-        val live = livePhoneNumber(now)
+    fun linkNonce(now: Long = System.currentTimeMillis()): String {
+        val live = liveLinkNonce(now)
         val number = live ?: AccountSetup.newNumber()
         // Asking again keeps the number, and moves its day on: a sign-up that starts late must not
         // outlive its number.
         prefs.edit()
-            .putString(K_PHONE_NUMBER, number)
-            .putLong(K_PHONE_NUMBER_AT, now)
+            .putString(K_LINK_NONCE, number)
+            .putLong(K_LINK_NONCE_AT, now)
             .apply()
         return number
     }
 
     /** The number, if it is still good; never makes one. */
     @Synchronized
-    fun livePhoneNumber(now: Long = System.currentTimeMillis()): String? {
-        val number = prefs.getString(K_PHONE_NUMBER, null)
-        val at = if (prefs.contains(K_PHONE_NUMBER_AT)) prefs.getLong(K_PHONE_NUMBER_AT, 0L) else null
+    fun liveLinkNonce(now: Long = System.currentTimeMillis()): String? {
+        val number = prefs.getString(K_LINK_NONCE, null)
+        val at = if (prefs.contains(K_LINK_NONCE_AT)) prefs.getLong(K_LINK_NONCE_AT, 0L) else null
         return AccountSetup.liveNumber(number, at, now)
     }
 
     /** The sign-up is done or given up: the number goes. */
     @Synchronized
-    fun forgetPhoneNumber() {
-        prefs.edit().remove(K_PHONE_NUMBER).remove(K_PHONE_NUMBER_AT).apply()
+    fun forgetLinkNonce() {
+        prefs.edit().remove(K_LINK_NONCE).remove(K_LINK_NONCE_AT).apply()
     }
 
 
@@ -678,6 +695,59 @@ class Store private constructor(private val prefs: SharedPreferences) {
     var reviewMoment: Boolean
         get() = prefs.getBoolean(K_REVIEW_MOMENT, false)
         set(value) = prefs.edit().putBoolean(K_REVIEW_MOMENT, value).apply()
+
+    // --- how to send from this phone [P-32] ---
+
+    /**
+     * When this phone first sent a link, or null: "this phone has sent" (P-32). Set by every send
+     * the person makes, from the share sheet or Send again ([io.tabsend.app.send.Sender.sendTo]),
+     * whatever came of it: finding Share is what the guide teaches. Kept across a re-pairing, like
+     * the asks' history: it is about the person, not the group.
+     */
+    val firstSentAt: Long?
+        get() = if (prefs.contains(K_FIRST_SENT)) prefs.getLong(K_FIRST_SENT, 0L) else null
+
+    /** Note a send. Only the first one is kept. */
+    @Synchronized
+    fun noteSent(now: Long = System.currentTimeMillis()) {
+        if (!prefs.contains(K_FIRST_SENT)) prefs.edit().putLong(K_FIRST_SENT, now).apply()
+    }
+
+    /** The "Send from this phone" step waits for a device to send to (P-32 item 2). Wiped with the pairing. */
+    val sendGuideArmed: Boolean
+        get() = prefs.getBoolean(K_GUIDE_ARMED, false)
+
+    /** This phone's own pairing arms the step, unless this phone has shown it before. */
+    @Synchronized
+    fun armSendGuide() {
+        if (!prefs.getBoolean(K_GUIDE_SHOWN, false)) prefs.edit().putBoolean(K_GUIDE_ARMED, true).apply()
+    }
+
+    /** The step opened after a pairing: never again on this phone. Kept across a re-pairing. */
+    @Synchronized
+    fun sendGuideShown() {
+        prefs.edit().putBoolean(K_GUIDE_SHOWN, true).putBoolean(K_GUIDE_ARMED, false).apply()
+    }
+
+    /** "Put Tabsend first" was answered ("Got it" or its X): gone for good (P-32 item 4). Kept across a re-pairing. */
+    var pinTipDone: Boolean
+        get() = prefs.getBoolean(K_PIN_TIP_DONE, false)
+        set(value) = prefs.edit().putBoolean(K_PIN_TIP_DONE, value).apply()
+
+    /** The one reminder (P-32 item 6) has had its turn, posted or not. Once, ever: kept across a re-pairing. */
+    var sendReminderDone: Boolean
+        get() = prefs.getBoolean(K_REMINDER_DONE, false)
+        set(value) = prefs.edit().putBoolean(K_REMINDER_DONE, value).apply()
+
+    /**
+     * The time stamp Android gave the copied link a "Send it" sent (P-32 item 5), so its card goes
+     * while that clip is still on the clipboard. Only the stamp: the clipboard itself is never kept.
+     */
+    var copiedLinkSentStamp: Long?
+        get() = if (prefs.contains(K_COPIED_SENT)) prefs.getLong(K_COPIED_SENT, 0L) else null
+        set(value) = prefs.edit().apply {
+            if (value == null) remove(K_COPIED_SENT) else putLong(K_COPIED_SENT, value)
+        }.apply()
 
     // --- source-side outbound queue (send while offline) ---
     var outbound: List<OutboundItem>
@@ -730,6 +800,10 @@ class Store private constructor(private val prefs: SharedPreferences) {
         val retiring = prefs.getString(K_PUSH_RETIRING, null)
         val shareDismissed = shareBoxDismissedAt
         val reviewAsks = prefs.getString(K_REVIEW_ASKS, null)
+        val firstSent = firstSentAt
+        val guideShown = prefs.getBoolean(K_GUIDE_SHOWN, false)
+        val tipDone = pinTipDone
+        val reminded = sendReminderDone
         // An editor applies clear() before its puts, whatever the order they were called in.
         prefs.edit().clear().apply {
             if (avoid != null) putBoolean(K_AVOID_GOOGLE, avoid)
@@ -738,6 +812,11 @@ class Store private constructor(private val prefs: SharedPreferences) {
             // The asks' own history is about the person, not the pairing: a fresh pairing does not reset it.
             if (shareDismissed != null) putLong(K_SHARE_DISMISSED, shareDismissed)
             if (reviewAsks != null) putString(K_REVIEW_ASKS, reviewAsks)
+            // So is how far this phone got with "how to send" (P-32): each piece shows once, ever.
+            if (firstSent != null) putLong(K_FIRST_SENT, firstSent)
+            if (guideShown) putBoolean(K_GUIDE_SHOWN, true)
+            if (tipDone) putBoolean(K_PIN_TIP_DONE, true)
+            if (reminded) putBoolean(K_REMINDER_DONE, true)
         }.apply()
     }
 
@@ -797,18 +876,25 @@ class Store private constructor(private val prefs: SharedPreferences) {
         private const val K_ENDPOINTS_AT = "endpoints.cache.at"
         private const val K_NEW_DEVICES = "endpoints.newDevices"
         private const val K_PAIRING_VOUCH = "endpoints.pairingVouch"
+        private const val K_KEPT_REPLACED = "endpoints.keptReplaced"
         private const val K_OUTBOUND = "outbound.queue"
         private const val K_RELAY_HEALTH = "relay.health"
         private const val K_GROUP_RESET = "group.reset"
         private const val K_GROUP_SERVICE = "group.service"
         private const val K_ACCOUNT_STARTED = "account.startedAt"
-        private const val K_PHONE_NUMBER = "account.phoneNumber"
-        private const val K_PHONE_NUMBER_AT = "account.phoneNumberAt"
+        private const val K_LINK_NONCE = "account.linkNonce"
+        private const val K_LINK_NONCE_AT = "account.linkNonceAt"
         private const val K_FIRST_HOME = "asks.firstHomeAt"
         private const val K_SHARE_DISMISSED = "asks.shareDismissedAt"
         private const val K_REVIEW_ASKS = "asks.reviewTimes"
         private const val K_LAST_SEND_OK = "asks.lastSendOk"
         private const val K_REVIEW_MOMENT = "asks.reviewMoment"
+        private const val K_FIRST_SENT = "history.firstSentAt"
+        private const val K_GUIDE_ARMED = "guide.armed"
+        private const val K_GUIDE_SHOWN = "guide.shown"
+        private const val K_PIN_TIP_DONE = "guide.pinTipDone"
+        private const val K_REMINDER_DONE = "guide.reminderDone"
+        private const val K_COPIED_SENT = "guide.copiedSentStamp"
 
         @Volatile
         private var instance: Store? = null

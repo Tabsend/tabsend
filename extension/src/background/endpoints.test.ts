@@ -13,12 +13,12 @@ let list: Endpoint[] = []
 let outbound: OutboundItem[] = []
 let watch: NewDeviceWatch | undefined
 let unreachable: UnreachableDevice[] = []
-let listFetchedAt: number | undefined
 let toolbarClickMode: 'chooser' | 'quicksend' = 'chooser'
 vi.mock('../lib/storage', () => ({
   getCachedEndpoints: vi.fn(async () => list),
-  getCachedEndpointsAt: vi.fn(async () => listFetchedAt),
   getOutbound: vi.fn(async () => outbound),
+  getRegistration: vi.fn(async () => undefined),
+  setRegistration: vi.fn(),
   getPrefs: vi.fn(async () => ({
     primaryPinned: false,
     primaryTargetId: 'pixel',
@@ -31,6 +31,8 @@ vi.mock('../lib/storage', () => ({
   }),
   UNREACHABLE_DEVICES_KEY: 'unreachableDevices',
 }))
+let kept: string[] = []
+vi.mock('./kept', () => ({ keptDeviceIds: vi.fn(async () => kept) }))
 vi.mock('./badge', () => ({ setUnreachableBadge: vi.fn() }))
 vi.mock('../lib/api', () => ({ getOutbox: vi.fn(async () => []), listEndpoints: vi.fn() }))
 vi.mock('./health', () => ({ relayHealth: vi.fn(async () => undefined) }))
@@ -50,7 +52,12 @@ vi.mock('./session', () => ({
 }))
 
 import { listEndpoints } from '../lib/api'
-import { buildChooserView, buildDevicesView, deviceChoicesForBrowser } from './endpoints'
+import {
+  buildChooserView,
+  buildDevicesView,
+  deviceChoicesForBrowser,
+  withOwnLabel,
+} from './endpoints'
 import { refreshGroupReset } from './groupreset'
 
 function device(id: string, kind: Endpoint['kind'] = 'mobile'): Endpoint {
@@ -87,7 +94,6 @@ function heldFor(target: string, extra: Partial<OutboundItem> = {}): OutboundIte
 }
 
 beforeEach(() => {
-  listFetchedAt = undefined
   unreachable = []
   toolbarClickMode = 'chooser'
   list = ['self', 'pixel', 'removed', 'pending', 'stranger'].map((id) => device(id))
@@ -227,37 +233,97 @@ describe('the devices a joining browser can pick as its own', () => {
   })
 })
 
-describe('the status words in the device list', () => {
+describe('the status in the device list (owner ruling 2026-11-12)', () => {
   const ago = (ms: number) => new Date(Date.now() - ms).toISOString() as IsoTimestamp
-  const labelsOf = async () =>
+  const staleOf = async () =>
     Object.fromEntries(
-      (await buildDevicesView({ cached: true })).devices.map((d) => [
-        d.endpointId,
-        d.presenceLabel,
-      ]),
+      (await buildDevicesView({ cached: true })).devices.map((d) => [d.endpointId, d.stale]),
     )
   beforeEach(() => {
     list = [
       { ...device('here'), presence: 'online' },
       { ...device('recent'), presence: 'offline', lastSeenAt: ago(5 * 60_000) },
-      { ...device('old'), presence: 'offline', lastSeenAt: ago(60 * 24 * 3_600_000) },
+      { ...device('old'), presence: 'offline', lastSeenAt: ago(31 * 24 * 3_600_000) },
     ]
   })
 
-  it('say online, last seen and inactive while the list is fresh', async () => {
-    listFetchedAt = Date.now()
-    expect(await labelsOf()).toEqual({
-      here: 'online',
-      recent: 'last seen 5m ago',
-      old: 'inactive',
+  it('marks only a device not seen for over 30 days, whatever its presence', async () => {
+    expect(await staleOf()).toEqual({ here: false, recent: false, old: true })
+  })
+
+  it('carries no presence word or flag for any row', async () => {
+    const rows = (await buildDevicesView({ cached: true })).devices
+    for (const row of rows) {
+      expect(Object.keys(row).sort()).toEqual(['endpointId', 'isSelf', 'label', 'stale'])
+    }
+  })
+})
+
+describe('"Replaced by Dia 2?" on the old row (P-31 item 5)', () => {
+  const ago = (ms: number) => new Date(Date.now() - ms).toISOString() as IsoTimestamp
+  const DAY = 24 * 3_600_000
+  const replacedOf = async () =>
+    Object.fromEntries(
+      (await buildDevicesView({ cached: true })).devices
+        .filter((d) => d.replacedBy)
+        .map((d) => [d.endpointId, d.replacedBy]),
+    )
+  beforeEach(() => {
+    kept = []
+    watch = undefined
+    list = [
+      { ...device('self', 'extension'), label: 'Chrome · Mac', presence: 'online' },
+      {
+        ...device('old'),
+        label: 'Pixel',
+        presence: 'offline',
+        lastSeenAt: ago(5 * DAY),
+        createdAt: ago(60 * DAY),
+      },
+      {
+        ...device('new'),
+        label: 'Pixel 2',
+        presence: 'offline',
+        lastSeenAt: ago(DAY / 2),
+        createdAt: ago(4 * DAY),
+      },
+    ]
+  })
+
+  it("names the newer entry and the old one's last-seen time", async () => {
+    expect(await replacedOf()).toEqual({
+      old: { name: 'Pixel 2', lastSeenAt: list[1]?.lastSeenAt },
     })
   })
 
-  it('claim nothing about now once the list is old: last seen only', async () => {
-    listFetchedAt = undefined
-    const labels = await labelsOf()
-    expect(labels.recent).toBe('last seen 5m ago')
-    expect(labels.old).toBe('last seen 60d ago')
-    expect(labels.here).toMatch(/^last seen /)
+  it('is gone once this browser answered Keep for it', async () => {
+    kept = ['old']
+    expect(await replacedOf()).toEqual({})
+  })
+
+  it('is gone for a device this browser removed', async () => {
+    watch = { selfId: 'self', known: [], unconfirmed: [], removed: ['old'] } as NewDeviceWatch
+    expect(await replacedOf()).toEqual({})
+  })
+
+  it('waits while the newer one joined within the last day', async () => {
+    list = list.map((e) => (e.id === 'new' ? { ...e, createdAt: ago(DAY / 4) } : e))
+    expect(await replacedOf()).toEqual({})
+  })
+})
+
+describe('this browser renamed from another device', () => {
+  const reg = { endpointId: 'self', label: 'Chrome on Mac', browserName: 'Chrome' } as never
+
+  it('takes its new name from the device list', () => {
+    const renamed = { ...device('self', 'extension'), label: 'Work Chrome' }
+    expect(withOwnLabel(reg, [renamed, device('pixel')])).toMatchObject({ label: 'Work Chrome' })
+  })
+
+  it('changes nothing when the name is the same or this browser is not listed', () => {
+    expect(
+      withOwnLabel(reg, [{ ...device('self', 'extension'), label: 'Chrome on Mac' }]),
+    ).toBeNull()
+    expect(withOwnLabel(reg, [device('pixel')])).toBeNull()
   })
 })

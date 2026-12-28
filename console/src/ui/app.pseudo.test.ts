@@ -114,7 +114,9 @@ describe('every screen in the pseudo-locale', () => {
       }
     }
     expect(Object.keys(scenes).length).toBeGreaterThan(30)
-    expect(checked).toBeGreaterThan(250)
+    // A floor, so a broken outline cannot pass by checking nothing. It fell from 250 when
+    // device rows lost their last-seen line and its hover time (owner ruling 2026-11-12).
+    expect(checked).toBeGreaterThan(180)
     expect(problems).toEqual([])
   }, 30_000)
 

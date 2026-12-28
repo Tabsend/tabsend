@@ -19,7 +19,13 @@ class PairingLinkManifestTest {
             File("android/app/src/main/AndroidManifest.xml"),
         ).first { it.exists() }.readText()
 
-    private val httpsRules = Regex("""<data\b[^>]*android:scheme="https"[^>]*>""").findAll(manifest).map { it.value }.toList()
+    /**
+     * The links the app claims: every https rule outside `<queries>`. That block only lets the
+     * app ask which browser opens links (PLANS.md P-32) and claims nothing.
+     */
+    private val httpsRules = Regex("""<data\b[^>]*android:scheme="https"[^>]*>""")
+        .findAll(manifest.replace(Regex("""<queries>.*?</queries>""", RegexOption.DOT_MATCHES_ALL), ""))
+        .map { it.value }.toList()
 
     @Test
     fun `every https link the app claims names a host, and only these two hosts`() {

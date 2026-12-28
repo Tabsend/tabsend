@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import raw from '../vectors/replacing-devices.json'
+import rawOthers from '../vectors/replacing-others.json'
 import {
   appNameOf,
+  findReplacedOthers,
   findReplacedSelf,
+  isNameClash,
   normalizeName,
   strictIsoMillis,
   withoutCounter,
@@ -54,5 +57,39 @@ describe('findReplacedSelf (PLANS.md P-31 item 2)', () => {
   it('names the app half for the button', () => {
     expect(appNameOf('Dia · MacBook Pro')).toBe('Dia')
     expect(appNameOf('Pixel 8')).toBe('Pixel 8')
+  })
+})
+
+const others = rawOthers as unknown as {
+  cases: {
+    name: string
+    viewerId: string
+    removed: string[]
+    kept: string[]
+    now: string
+    list: ReplacingCandidate[]
+    expect: [string, string][]
+  }[]
+}
+
+describe('findReplacedOthers (PLANS.md P-31 item 5)', () => {
+  it('has cases', () => {
+    expect(others.cases.length).toBeGreaterThan(20)
+  })
+
+  for (const c of others.cases) {
+    it(c.name, () => {
+      const got = findReplacedOthers(c.viewerId, c.list, c.removed, c.kept, Date.parse(c.now))
+      expect(got.map((p) => [p.old.id, p.newer.id])).toEqual(c.expect)
+    })
+  }
+
+  it('reads a clash only where the relay added a counter to a name without one', () => {
+    expect(isNameClash('Dia 2 · Mac', 'Dia · Mac')).toBe(true)
+    expect(isNameClash('Dia · Mac', 'Dia · Mac')).toBe(true)
+    expect(isNameClash('Pixel 9', 'Pixel 8')).toBe(false)
+    expect(isNameClash('Dia 3 · Mac', 'Dia 2 · Mac')).toBe(false)
+    expect(isNameClash('Dia · Mac', 'Dia 2 · Mac')).toBe(false)
+    expect(isNameClash('Dia 2 · PC', 'Dia · Mac')).toBe(false)
   })
 })

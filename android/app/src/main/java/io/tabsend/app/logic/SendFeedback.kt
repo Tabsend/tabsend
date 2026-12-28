@@ -112,8 +112,9 @@ object Feedback {
     // shared reference for what the three clients agree to say on success, so
     // don't delete these for want of a caller: the tests assert them, and the
     // banner headlines below are derived from the same wording.
-    fun sentOnline(text: TextSource, label: String): String = text.string(R.string.send_toast_sent, label)
-    fun sentOffline(text: TextSource, label: String): String = text.string(R.string.send_sent_offline, label)
+    // One success line whether or not the target is online (owner ruling 2026-11-12): the
+    // relay holds the tab either way, and a closed device may still be woken for it.
+    fun sent(text: TextSource, label: String): String = text.string(R.string.send_toast_sent, label)
     fun sourceOffline(text: TextSource): String = text.string(R.string.send_source_offline)
     fun noDevices(text: TextSource): String = text.string(R.string.send_no_devices)
     fun hardError(text: TextSource): String = text.string(R.string.send_hard_error)
@@ -380,7 +381,6 @@ object Feedback {
 /** The subset of a send's outcome the copy needs. Kept small so tests are pure. */
 data class SendOutcomeView(
     val ok: Boolean,
-    val queued: Boolean,
     val targetLabel: String?,
     val title: String? = null,
     val failure: SendFailure? = null,

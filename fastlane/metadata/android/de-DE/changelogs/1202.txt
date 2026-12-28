@@ -1,0 +1,2 @@
+Behoben: Bilder in der Übersicht laden jetzt bei mehr Webseiten.
+Fehlerbehebungen und kleine Verbesserungen.

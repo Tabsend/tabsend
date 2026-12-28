@@ -25,20 +25,18 @@ export type SendRejectionReason = SendResponse['rejected'][number]['reason']
  * Chunk 4 routes these through the action badge tooltip + the popup status line
  * (in-page content-script toasts are Chunk 5, which reuses THIS module verbatim).
  * Tone: lowercase-verb, device-named, no exclamation, no brand word — the copy
- * reads as the action, not the app (PRD §5A). The offline variant is the one
- * that matters most for reliability trust: it pre-empts "did it even send?" for
- * a target that's asleep [ADR-0008 / §3.8].
+ * reads as the action, not the app (PRD §5A). The source-offline variant is the
+ * one that matters most for reliability trust: it pre-empts "did it even send?"
+ * when this browser has no connection [ADR-0008 / §3.8].
  */
 export const feedbackCopy = {
-  /** Sent, target online. */
-  sentOnline: (label: string): string => t('send.sent', { count: 1, device: label }),
-  /** Sent, target offline/asleep — the honest "queued" toast. */
-  sentOffline: (label: string): string => t('send.sentQueued', { count: 1, device: label }),
-  /** Multi-target, all online (P1; strings ready for Chunk 5). */
-  sentMultiAll: (n: number): string => t('send.multi.all', { count: n }),
-  /** Multi-target, some offline (P1). */
-  sentMultiSome: (n: number, offline: number): string =>
-    t('send.multi.some', { count: n, offline }),
+  /**
+   * Sent: the relay took it. The same words whether the target is open or not, since
+   * nobody here can know whether a closed device will wake for it (owner ruling 2026-11-12).
+   */
+  sent: (label: string): string => t('send.sent', { count: 1, device: label }),
+  /** Sent to several devices at once (P1; strings ready for Chunk 5). */
+  sentMulti: (n: number): string => t('send.multi.all', { count: n }),
   /** Source offline — held in the outbound queue, will send on reconnect. */
   sourceOffline: (): string => t('send.offline'),
   /** No devices paired yet (blind-fire/hotkey) → routes to onboarding. */
@@ -836,7 +834,6 @@ export const soloGroupCopy = {
  */
 export function sendFeedbackLine(result: {
   ok: boolean
-  queued: boolean
   offline: boolean
   targetLabel?: string
   failure?: SendFailure
@@ -857,9 +854,7 @@ export function sendFeedbackLine(result: {
   if (result.failure) return sendFailureLine(result.failure, result.targetLabel, n)
   if (!result.ok) return feedbackCopy.hardError()
   if (result.offline) return feedbackCopy.sourceOffline()
-  return result.queued
-    ? t('send.sentQueued', { count: n, device: label })
-    : t('send.sent', { count: n, device: label })
+  return t('send.sent', { count: n, device: label })
 }
 
 /** True when a batch send delivered some tabs and had the rest refused. */
@@ -926,7 +921,6 @@ export interface SendBanner {
 
 export function sendBanner(result: {
   ok: boolean
-  queued: boolean
   offline: boolean
   targetLabel?: string
   title?: string
@@ -983,15 +977,7 @@ export function sendBanner(result: {
       detail: feedbackCopy.hardError(),
     })
   }
-  const sent = t('send.sent', { count: n, device: label })
-  if (result.queued) {
-    return withTitle({
-      tone: 'success',
-      headline: sent,
-      detail: t('send.sentQueued.detail', { count: n }),
-    })
-  }
-  return withTitle({ tone: 'success', headline: sent })
+  return withTitle({ tone: 'success', headline: t('send.sent', { count: n, device: label }) })
 }
 
 /**

@@ -89,4 +89,23 @@ class DeviceRenameTest {
 
         assertEquals(listOf("Pixel 8"), store.cachedEndpoints.map { it.label })
     }
+
+    @Test
+    fun `a new name for this phone given elsewhere is taken from the device list`() {
+        val store = pairedStore()
+
+        Registrar.adoptOwnLabel(store, listOf(ep("me", "Kitchen phone"), ep("a", "Chrome · Mac")))
+
+        assertEquals("Kitchen phone", store.registration!!.label)
+    }
+
+    @Test
+    fun `a list without this phone leaves its name alone`() {
+        val store = pairedStore()
+        val before = store.registration!!.label
+
+        Registrar.adoptOwnLabel(store, listOf(ep("a", "Chrome · Mac")))
+
+        assertEquals(before, store.registration!!.label)
+    }
 }

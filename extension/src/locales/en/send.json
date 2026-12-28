@@ -1,23 +1,11 @@
 {
   "send.sent": {
     "message": "{count, plural, one {Sent to {device}} other {Sent # tabs to {device}}}",
-    "description": "Confirmation after a tab (or several) went to another device that is online. Toast, toolbar tooltip, popup banner. {count} is the number of tabs; {device} is the device's name, e.g. “Pixel 9”."
-  },
-  "send.sentQueued": {
-    "message": "{count, plural, one {Sent to {device} — opens when it wakes} other {Sent # tabs to {device}. They open when it wakes.}}",
-    "description": "Confirmation when the tab reached the relay but the target device is asleep or offline, so it opens later. {count} is the number of tabs; {device} is the device's name."
-  },
-  "send.sentQueued.detail": {
-    "message": "{count, plural, one {Opens when it wakes} other {They open when it wakes}}",
-    "description": "Second line of the send banner when the target device is asleep. Short. {count} is the number of tabs."
+    "description": "Confirmation after a tab (or several) went to another device: the relay took it. The same words whether that device is open or not. Toast, toolbar tooltip, popup banner. {count} is the number of tabs; {device} is the device's name, e.g. “Pixel 9”."
   },
   "send.multi.all": {
     "message": "{count, plural, one {Sent to # device} other {Sent to # devices}}",
-    "description": "Sent to several devices at once and all are online. {count} is the number of devices."
-  },
-  "send.multi.some": {
-    "message": "{count, plural, one {Sent to # device} other {Sent to # devices}} — {offline, plural, other {# opens when it wakes}}",
-    "description": "Sent to several devices at once and some are asleep. {count} is the number of devices; {offline} is how many of them are asleep and will open the tab later."
+    "description": "Sent to several devices at once. {count} is the number of devices."
   },
   "send.offline": {
     "message": "No connection — will send when you're back online",

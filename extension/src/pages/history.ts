@@ -10,6 +10,7 @@ import {
   mergeHistory,
   relativeTime,
   splitLatest,
+  withoutResent,
 } from '../lib/history'
 import { t } from '../lib/i18n'
 import { localizePage } from '../lib/i18n-dom'
@@ -271,9 +272,9 @@ function resend(
  * source kept a readable copy of what it sent, which is the point of sealing
  * history to a key the group holds.
  *
- * Offered on rows this browser SENT. Re-sending someone else's tab would put
- * this browser's name on it, which is a different claim from the one the row
- * makes.
+ * Offered on every row that never arrived, whichever device sent it (owner,
+ * 2026-11-13): a browser reinstalled or paired again is a new device, so its
+ * own old sends would otherwise lose the button.
  *
  * To the same device while it is still in the group. Once it has left (a browser
  * paired again leaves its old entry behind, PLANS P-31 item 4), the click opens
@@ -409,7 +410,7 @@ function renderRow(row: HistoryRow, now: number): HTMLLIElement {
 
   const chip = stateChip(row)
   if (chip) wrap.appendChild(chip)
-  if (row.direction === 'sent' && row.state === 'never-arrived' && url) {
+  if (row.state === 'never-arrived' && url) {
     wrap.appendChild(sendAgainButton(row, url, li))
   }
 
@@ -566,11 +567,13 @@ async function render(): Promise<void> {
   // The relay's list is authoritative, and the local received record fills its
   // gaps: rows whose group key this browser does not hold, and rows the relay
   // never had (an older relay, one serving no history, or one that is down).
-  const rows = mergeHistory(
-    cached,
-    received,
-    registration?.label ?? t('history.thisBrowser'),
-    registration?.endpointId ?? '',
+  const rows = withoutResent(
+    mergeHistory(
+      cached,
+      received,
+      registration?.label ?? t('history.thisBrowser'),
+      registration?.endpointId ?? '',
+    ),
   )
   const now = Date.now()
 

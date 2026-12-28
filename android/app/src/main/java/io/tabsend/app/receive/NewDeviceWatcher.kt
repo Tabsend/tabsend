@@ -15,6 +15,7 @@ import io.tabsend.app.logic.NewDevices
 import io.tabsend.app.logic.isoMillisOf
 import io.tabsend.app.logic.parseIsoMillis
 import io.tabsend.app.logic.relativeTime
+import io.tabsend.app.net.Registrar
 import io.tabsend.app.store.Store
 import io.tabsend.app.ui.MainActivity
 import io.tabsend.app.wire.Endpoint
@@ -143,6 +144,7 @@ object NewDeviceWatcher {
         // The record is saved, so the vouch has done its one job.
         if (vouchUsed) store.pairingVouch = null
         store.cachedEndpoints = list
+        Registrar.adoptOwnLabel(store, list)
         return told
     }
 

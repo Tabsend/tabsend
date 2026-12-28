@@ -29,8 +29,72 @@ public enum LinkNotification {
         content.title = payload.title?.isEmpty == false ? payload.title! : host
         content.body = payload.url
         content.userInfo = [urlKey: payload.url, messageIdKey: messageId]
+        content.categoryIdentifier = categoryIdentifier
         applyBatch(payload, to: content)
         return content
+    }
+
+    /// The category every link notification carries. It has no buttons. Its one job is the
+    /// words iOS shows in place of the title and address when the phone hides previews (Settings,
+    /// Notifications, Show Previews set to "When Unlocked" or "Never"). Without a category, iOS
+    /// shows its generic "Notification" there, which is what the owner saw on a TestFlight iPhone,
+    /// build 854 (docs/PLANS.md P-29, "Open, found 2026-11-13"). The title and address stay out
+    /// of the placeholder on purpose: hiding them is what the setting is for.
+    public static let categoryIdentifier = "io.tabsend.link"
+
+    /// The category, with "New link" in the phone's language as the hidden-preview words.
+    public static func category() -> UNNotificationCategory {
+        UNNotificationCategory(
+            identifier: categoryIdentifier,
+            actions: [],
+            intentIdentifiers: [],
+            hiddenPreviewsBodyPlaceholder: newLinkText,
+            options: []
+        )
+    }
+
+    /// `existing` with the link category put in, replacing an older copy of it. Anything else
+    /// already registered is kept, because `setNotificationCategories` replaces the whole set.
+    public static func categories(
+        merging existing: Set<UNNotificationCategory>
+    ) -> Set<UNNotificationCategory> {
+        var merged = existing.filter { $0.identifier != categoryIdentifier }
+        merged.insert(category())
+        return merged
+    }
+
+    /// Register the category with iOS. iOS reads the placeholder when it is registered, so the
+    /// app does this at every launch (the phone's language may have changed), and the
+    /// notification extension does it before it answers, for a phone updated but not opened yet.
+    public static func registerCategory() async {
+        let center = UNUserNotificationCenter.current()
+        let existing = await center.notificationCategories()
+        center.setNotificationCategories(categories(merging: existing))
+    }
+
+    /// What the notification extension hands iOS when it found no link to show: the push as
+    /// it came, except that an empty push gets the words "New link".
+    ///
+    /// The forwarder's visible push carries only the key `NEW_LINK`, no title and no body.
+    /// iOS turns the key into words itself, but only for a push it shows as it is. Once the
+    /// extension has answered with the push's own content, that content has no body, and iOS
+    /// shows its generic "Notification". Seen on a TestFlight iPhone, build 854
+    /// (docs/PLANS.md P-29, "Open, found 2026-11-13"). So the words are set here.
+    public static func fallbackContent(for pushed: UNNotificationContent) -> UNNotificationContent {
+        guard pushed.body.isEmpty || pushed.body == "NEW_LINK" else { return pushed }
+        let content = (pushed.mutableCopy() as? UNMutableNotificationContent) ?? UNMutableNotificationContent()
+        content.body = newLinkText
+        content.categoryIdentifier = categoryIdentifier
+        return content
+    }
+
+    /// "New link", in the phone's language.
+    public static var newLinkText: String {
+        String(
+            localized: "New link",
+            bundle: .module,
+            comment: "Notification text when a link arrived but Tabsend could not fetch it in time to show its title and address, for example on a phone not unlocked since it restarted. Also the words on the lock screen in place of the title and address when the phone hides previews (Show Previews set to When Unlocked or Never). Same words as the NEW_LINK text the phone shows from the push itself. Opening Tabsend shows the link."
+        )
     }
 
     /// Multi-tab batches share a thread id so iOS stacks them into one group on the lock

@@ -86,6 +86,9 @@ And for v0.8.1 on 2026-10-27 (public tag `v0.8.1`, `b32d815`; `tabsend-firefox-0
 And for v0.11.0 on 2026-11-06, in an empty folder on macOS only (public tag `v0.11.0`,
 `644619b`; `tabsend-source-0.11.0.zip` `83023f6f…018c`): the Firefox package rebuilt from the
 source archive matches the uploaded one file for file.
+And for v0.12.0 on 2026-11-11, in an empty folder on macOS only (public tag `v0.12.0`,
+`3cb643c`; `tabsend-source-0.12.0.zip` `5c6fc9dc…0ca4`): the Firefox package rebuilt from the
+source archive matches the uploaded one file for file (38 files).
 
 ## Notes a reviewer will want
 

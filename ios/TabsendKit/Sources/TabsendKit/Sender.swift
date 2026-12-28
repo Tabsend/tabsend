@@ -142,6 +142,9 @@ public enum Sender {
         // of this send's own report.
         inFlight.insert(id)
         defer { inFlight.remove(id) }
+        // "This phone has sent" (PLANS.md P-32): the person found how, whatever the relay
+        // answers next. Here, so no surface can send without setting it.
+        SendGuide.markSent(store: store)
         // Bounding the queue is part of enqueuing it, not a separate sweep: this
         // is the moment the queue can grow, and the tabs it has to let go of are
         // announced rather than deleted quietly. Never the item just added —

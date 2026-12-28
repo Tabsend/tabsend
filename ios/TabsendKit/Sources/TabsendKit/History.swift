@@ -196,7 +196,20 @@ public enum History {
         let sorted = byId.values.sorted { a, b in
             a.createdAt == b.createdAt ? a.id > b.id : a.createdAt > b.createdAt
         }
-        return Array(sorted.prefix(max))
+        return Array(withoutResent(sorted, selfEndpointId: selfEndpointId).prefix(max))
+    }
+
+    /// Drop a tab that never arrived once a newer row carries the same link: Send again settled it. Rows are newest first.
+    public static func withoutResent(
+        _ items: [HistoryItem], selfEndpointId: String, now: Date = Date()
+    ) -> [HistoryItem] {
+        var sentLater = Set<String>()
+        return items.filter { item in
+            guard let url = item.payload?.url else { return true }
+            if state(item, now: now) == .neverArrived, sentLater.contains(url) { return false }
+            sentLater.insert(url)
+            return true
+        }
     }
 
     // MARK: Latest

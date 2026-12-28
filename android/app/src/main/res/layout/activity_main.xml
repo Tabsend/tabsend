@@ -15,7 +15,9 @@
     Settings: the rest. A top app bar with the tab's title and petrol subheaders
     throughout. No outlines, no offset shadows.
 
-  MainActivity toggles the two and repaints the status bar to match.
+  MainActivity toggles the two. Each screen's content is a CenteredColumn: on a window
+  wider than 560dp it stays that wide in the middle, and from 600dp the bottom tabs give way
+  to a side rail (P-34).
 -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
@@ -30,7 +32,7 @@
         android:background="@color/ts_phone_ground"
         android:fillViewport="true">
 
-        <LinearLayout
+        <io.tabsend.app.ui.CenteredColumn
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
@@ -263,7 +265,7 @@
                 android:gravity="center_horizontal"
                 android:textAppearance="@style/TextAppearance.Tabsend.PairingDetail"
                 android:textIsSelectable="true" />
-        </LinearLayout>
+        </io.tabsend.app.ui.CenteredColumn>
     </ScrollView>
 
     <!-- ===================== NAME THIS PHONE (after the account was made) =====================
@@ -277,7 +279,7 @@
         android:fillViewport="true"
         android:visibility="gone">
 
-        <LinearLayout
+        <io.tabsend.app.ui.CenteredColumn
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
@@ -406,7 +408,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:text="@string/join_button" />
-        </LinearLayout>
+        </io.tabsend.app.ui.CenteredColumn>
     </ScrollView>
 
     <!-- ===================== PAIRED (three tabs) ===================== -->
@@ -418,9 +420,34 @@
         android:orientation="vertical"
         android:visibility="gone">
 
-        <androidx.coordinatorlayout.widget.CoordinatorLayout
+        <!-- The tabs sit at the bottom on a phone; on a window 600dp or wider they move to
+             this rail on the left and the bottom tabs hide (P-34, owner's pick "B", 2026-11-13).
+             MainActivity picks one; both carry the same three tabs. -->
+        <LinearLayout
+            android:id="@+id/pairedBody"
             android:layout_width="match_parent"
             android:layout_height="0dp"
+            android:layout_weight="1"
+            android:orientation="horizontal">
+
+        <com.google.android.material.navigationrail.NavigationRailView
+            android:id="@+id/sideTabs"
+            style="@style/Widget.Tabsend.SideNav"
+            android:layout_width="wrap_content"
+            android:layout_height="match_parent"
+            android:visibility="gone"
+            app:menu="@menu/bottom_tabs" />
+
+        <View
+            android:id="@+id/sideTabsLine"
+            android:layout_width="1dp"
+            android:layout_height="match_parent"
+            android:background="@color/ts_divider"
+            android:visibility="gone" />
+
+        <androidx.coordinatorlayout.widget.CoordinatorLayout
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
             android:layout_weight="1">
 
             <com.google.android.material.appbar.AppBarLayout
@@ -431,12 +458,18 @@
                 app:liftOnScroll="true"
                 app:liftOnScrollTargetViewId="@+id/homeScroll">
 
-                <com.google.android.material.appbar.MaterialToolbar
-                    android:id="@+id/pairedToolbar"
+                <!-- In the column too, so the title lines up with the screen below it. -->
+                <io.tabsend.app.ui.CenteredColumn
                     android:layout_width="match_parent"
-                    android:layout_height="?attr/actionBarSize"
-                    app:title="@string/app_name"
-                    app:titleTextAppearance="@style/TextAppearance.Tabsend.ScreenTitle" />
+                    android:layout_height="wrap_content">
+
+                    <com.google.android.material.appbar.MaterialToolbar
+                        android:id="@+id/pairedToolbar"
+                        android:layout_width="match_parent"
+                        android:layout_height="?attr/actionBarSize"
+                        app:title="@string/app_name"
+                        app:titleTextAppearance="@style/TextAppearance.Tabsend.ScreenTitle" />
+                </io.tabsend.app.ui.CenteredColumn>
 
                 <View style="@style/Widget.Tabsend.Hairline" />
             </com.google.android.material.appbar.AppBarLayout>
@@ -454,7 +487,7 @@
                     android:clipToPadding="false"
                     android:paddingBottom="96dp">
 
-                    <LinearLayout
+                    <io.tabsend.app.ui.CenteredColumn
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:orientation="vertical"
@@ -663,6 +696,11 @@
                             android:textAppearance="@style/TextAppearance.Tabsend.RowDetail"
                             android:visibility="gone" />
 
+                        <!-- How to send from this phone (PLANS.md P-32), its own file. -->
+                        <include
+                            android:id="@+id/sendHints"
+                            layout="@layout/view_send_hints" />
+
                         <!-- ===== Tabsend service: the free trial and its end (P-19, frame a5) =====
                              On the relay's word only (`service` = trial). -->
                         <LinearLayout
@@ -784,7 +822,7 @@
                             </LinearLayout>
                         </LinearLayout>
 
-                    </LinearLayout>
+                    </io.tabsend.app.ui.CenteredColumn>
                 </androidx.core.widget.NestedScrollView>
 
                 <!-- ===================== HISTORY ===================== -->
@@ -794,7 +832,7 @@
                     android:layout_height="match_parent"
                     android:visibility="gone">
 
-                    <LinearLayout
+                    <io.tabsend.app.ui.CenteredColumn
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:orientation="vertical"
@@ -825,7 +863,7 @@
                             android:layout_height="wrap_content"
                             android:layout_marginTop="16dp"
                             android:textAppearance="@style/TextAppearance.Tabsend.RowDetail" />
-                    </LinearLayout>
+                    </io.tabsend.app.ui.CenteredColumn>
                 </androidx.core.widget.NestedScrollView>
 
                 <!-- ===================== SETTINGS ===================== -->
@@ -835,7 +873,7 @@
                     android:layout_height="match_parent"
                     android:visibility="gone">
 
-                    <LinearLayout
+                    <io.tabsend.app.ui.CenteredColumn
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:orientation="vertical"
@@ -864,6 +902,14 @@
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:text="@string/rename_device" />
+
+                        <!-- PLANS.md P-32: the "Send from this phone" step again. -->
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/sendGuideButton"
+                            style="@style/Widget.Tabsend.Button.Row"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:text="@string/guide_settings_row" />
 
                         <!-- ===== Privacy: opt-outs, off by default ===== -->
                         <TextView
@@ -1124,7 +1170,7 @@
                             android:layout_marginTop="24dp"
                             android:textAppearance="@style/TextAppearance.Tabsend.RowDetail"
                             android:textIsSelectable="true" />
-                    </LinearLayout>
+                    </io.tabsend.app.ui.CenteredColumn>
                 </androidx.core.widget.NestedScrollView>
             </FrameLayout>
 
@@ -1140,8 +1186,11 @@
                 android:text="@string/add_device"
                 app:icon="@drawable/ic_add" />
         </androidx.coordinatorlayout.widget.CoordinatorLayout>
+        </LinearLayout>
 
-        <View style="@style/Widget.Tabsend.Hairline" />
+        <View
+            android:id="@+id/bottomTabsLine"
+            style="@style/Widget.Tabsend.Hairline" />
 
         <com.google.android.material.bottomnavigation.BottomNavigationView
             android:id="@+id/bottomTabs"

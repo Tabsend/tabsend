@@ -19,7 +19,15 @@ import { ensurePushSubscription, registerPushListener } from './push'
 import { flushUndo, quickSend, undoSend } from './quicksend'
 import { pollPending } from './receive'
 import { afterReset, handleRpc } from './rpc'
-import { clearRetryAlarm, ensurePollAlarm, POLL_ALARM, RETRY_ALARM } from './scheduler'
+import {
+  clearRetryAlarm,
+  ensurePollAlarm,
+  isFullPollDue,
+  noteFullPoll,
+  noteStreamAlive,
+  POLL_ALARM,
+  RETRY_ALARM,
+} from './scheduler'
 import { processOutbound } from './send'
 import { currentSession } from './session'
 import { applyToolbarMode } from './settings'
@@ -86,10 +94,10 @@ setUnauthorizedHandler((definitive, token) => {
 })
 
 // --- messages: RPC from pages, AND forwarded WS events from the offscreen doc -
-interface WsEnvelope {
-  __tabsendWs: true
-  event: ServerStreamEvent
-}
+/** From the offscreen socket: an event, or a word about the socket itself. */
+type WsEnvelope =
+  | { __tabsendWs: true; event: ServerStreamEvent; signal?: undefined }
+  | { __tabsendWs: true; signal: 'open' | 'alive' }
 function isWsEnvelope(message: unknown): message is WsEnvelope {
   return typeof message === 'object' && message !== null && '__tabsendWs' in message
 }
@@ -106,7 +114,13 @@ function isUndoMessage(message: unknown): message is { __tabsendUndo: true; id: 
 ext.runtime.onMessage.addListener(
   (message: unknown, sender, sendResponse: (r: unknown) => void) => {
     if (isWsEnvelope(message)) {
-      void handleStreamEvent(message.event)
+      if (message.signal === undefined) {
+        void handleStreamEvent(message.event)
+      } else {
+        void noteStreamAlive()
+        // A socket that has just (re)opened: a tab sent while it was down is in the queue.
+        if (message.signal === 'open') void pollPending()
+      }
       return false // no response channel needed
     }
     if (isUndoMessage(message)) {
@@ -156,24 +170,36 @@ ext.runtime.onStartup.addListener(() => {
 // --- alarms ------------------------------------------------------------------
 ext.alarms.onAlarm.addListener((alarm) => {
   if (alarm.name === POLL_ALARM) {
-    void pollPending()
-    void processOutbound()
-    void flushUndo() // durable fallback if the worker died inside an undo window
-    void heartbeatNow()
-    // Group history [ADR-0028]: collect keys, hand out copies, refresh the cached
-    // timeline, and announce anything of ours that never arrived. Unawaited and
-    // last — it is a record of what the product did, never a step of doing it.
-    void refreshHistory().catch(() => undefined)
-    if (IS_FIREFOX)
-      firefoxReconnect() // spike §3b: alarm → reconnect (poll drains)
-    else void ensureOffscreen()
-    void rebuildMenus()
+    void pollTick()
   } else if (alarm.name === RETRY_ALARM) {
     void processOutbound().then((remaining) => {
       if (!remaining) void clearRetryAlarm()
     })
   }
 })
+
+/**
+ * One tick of the poll alarm. The local steps run every time; the relay round only when
+ * [isFullPollDue] says so, which on Chrome with a live socket is every 5 minutes instead
+ * of every 30 seconds. Firefox suspends its event page, socket and all, between ticks,
+ * so nothing marks its socket alive and every Firefox tick stays a full one.
+ */
+async function pollTick(): Promise<void> {
+  void processOutbound() // reads the local queue; asks the relay only when tabs wait in it
+  void flushUndo() // durable fallback if the worker died inside an undo window
+  if (IS_FIREFOX)
+    firefoxReconnect() // spike §3b: alarm → reconnect (poll drains)
+  else void ensureOffscreen()
+  if (!(await isFullPollDue())) return
+  await noteFullPoll()
+  void pollPending()
+  void heartbeatNow()
+  // Group history [ADR-0028]: collect keys, hand out copies, refresh the cached
+  // timeline, and announce anything of ours that never arrived. Unawaited and
+  // last — it is a record of what the product did, never a step of doing it.
+  void refreshHistory().catch(() => undefined)
+  void rebuildMenus()
+}
 
 // --- context menus -----------------------------------------------------------
 ext.contextMenus.onClicked.addListener((info, tab) => {

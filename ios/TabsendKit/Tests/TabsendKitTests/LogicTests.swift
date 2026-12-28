@@ -62,23 +62,35 @@ struct ChooserTests {
         #expect(!online.stale)
     }
 
-    // A cached list is a snapshot of unknown age: the relay may not have answered
-    // in hours, so no row may claim to be online from it.
-    @Test func presenceIsUnknownWhenTheListCameFromCache() throws {
+    // Owner ruling 2026-11-12: a row shows a status only for a problem. A healthy
+    // device, online or closed, gets none; a month-dark one says "Not used in 30 days",
+    // whether or not the list is fresh (a last-seen time is a fact about the past).
+    @Test func aHealthyDeviceShowsNoStatus() throws {
         let now = try #require(WireDate.date(from: "2026-07-28T00:00:00.000Z"))
-        let live = Chooser.build(
-            endpoints: [try makeEndpoint("c", label: "C", presence: "online")],
-            selfEndpointId: "s", prefs: SourcePrefs(), now: now
-        )[0]
-        #expect(live.presenceKnown)
-        #expect(live.online)
+        let closed = try makeEndpoint("a", label: "A", presence: "offline", lastSeenAt: "2026-07-27T00:00:00.000Z")
+        let open = try makeEndpoint("b", label: "B", presence: "online", lastSeenAt: "2026-01-01T00:00:00.000Z")
+        for endpoint in [closed, open] {
+            #expect(Chooser.problem(for: endpoint, isThisDevice: false, paused: false, now: now) == nil)
+        }
+    }
 
-        let cached = Chooser.build(
-            endpoints: [try makeEndpoint("c", label: "C", presence: "online")],
-            selfEndpointId: "s", prefs: SourcePrefs(), now: now, presenceKnown: false
-        )[0]
-        #expect(!cached.presenceKnown)
-        #expect(!cached.online)
+    @Test func aDeviceUnusedFor31DaysSaysSo() throws {
+        let now = try #require(WireDate.date(from: "2026-07-28T00:00:00.000Z"))
+        let old = try makeEndpoint("a", label: "A", lastSeenAt: "2026-06-27T00:00:00.000Z")
+        #expect(Chooser.problem(for: old, isThisDevice: false, paused: false, now: now) == .notUsedIn30Days)
+        #expect(Chooser.build(endpoints: [old], selfEndpointId: "s", prefs: SourcePrefs(), now: now)[0].stale)
+        #expect(Chooser.notUsedIn30DaysLine == "Not used in 30 days")
+        // This device is never "not used" from its own point of view.
+        #expect(Chooser.problem(for: old, isThisDevice: true, paused: false, now: now) == nil)
+    }
+
+    @Test func problemsComeInOrder() throws {
+        let now = try #require(WireDate.date(from: "2026-07-28T00:00:00.000Z"))
+        var gone = try makeEndpoint("a", label: "A", lastSeenAt: "2026-01-01T00:00:00.000Z")
+        gone.uninstalledAt = "2026-07-01T00:00:00.000Z"
+        #expect(Chooser.problem(for: gone, isThisDevice: false, paused: true, now: now) == .uninstalled)
+        let old = try makeEndpoint("b", label: "B", lastSeenAt: "2026-01-01T00:00:00.000Z")
+        #expect(Chooser.problem(for: old, isThisDevice: false, paused: true, now: now) == .paused)
     }
 }
 
@@ -121,7 +133,7 @@ struct SuggestionPlanTests {
     }
 
     /// Stale endpoints stay selectable in the chooser (presence is non-gating,
-    /// ADR-0001) but get no slot: the row cannot render the "(inactive)" qualifier
+    /// ADR-0001) but get no slot: the row cannot render the "Not used in 30 days" status
     /// and a month-dark device would cost a live one its place.
     @Test func staleEndpointsGetNoSlot() throws {
         let built = rows([
@@ -223,7 +235,6 @@ struct SeenSetTests {
 struct FeedbackTests {
     @Test func lines() {
         #expect(Feedback.sent(to: "MacBook") == "Sent to MacBook")
-        #expect(Feedback.sentQueued(to: "MacBook") == "Sent to MacBook. Opens when it wakes")
         #expect(Feedback.sourceOffline == "No connection. Will send when you're back online")
         #expect(Feedback.noDevices == "No devices yet. Pair one to start sending")
         #expect(Feedback.sendFailed == "Couldn't send. Check Tabsend is still linked")

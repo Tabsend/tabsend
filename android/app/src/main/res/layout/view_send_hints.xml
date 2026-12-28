@@ -1,0 +1,176 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Under "Your devices" on Home (PLANS.md P-32): the one spot the home screen has for sending,
+  then the one-time "Put Tabsend first" tip. Shown and filled by MainActivity.renderSendHints,
+  by the rules in logic/SendGuide.kt. In a file of its own, included once by activity_main.xml.
+-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical">
+
+    <!-- The lasting reminder (item 2): one muted line, never closed. The whole line opens the
+         guide; "Show me how" is drawn as its link. The text is set in code (an icon sits in it). -->
+    <TextView
+        android:id="@+id/sendReminder"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:background="?attr/selectableItemBackground"
+        android:minHeight="48dp"
+        android:paddingStart="4dp"
+        android:paddingTop="6dp"
+        android:paddingEnd="4dp"
+        android:paddingBottom="6dp"
+        android:textAppearance="@style/TextAppearance.Tabsend.RowDetail"
+        android:textColor="@color/ts_phone_muted"
+        android:visibility="gone" />
+
+    <!-- A copied link (item 5), in the reminder's place. -->
+    <LinearLayout
+        android:id="@+id/copiedCard"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:background="@drawable/bg_panel"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="16dp"
+        android:paddingTop="12dp"
+        android:paddingEnd="12dp"
+        android:paddingBottom="12dp"
+        android:visibility="gone">
+
+        <ImageView
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:background="@drawable/bg_step_badge"
+            android:importantForAccessibility="no"
+            android:padding="10dp"
+            android:src="@drawable/ic_link"
+            app:tint="@color/ts_on_accent" />
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="16dp"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/copied_title"
+                android:textAppearance="@style/TextAppearance.Material3.TitleMedium"
+                android:textColor="?attr/colorOnSurface" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/copied_body"
+                android:textAppearance="@style/TextAppearance.Tabsend.RowDetail" />
+        </LinearLayout>
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/copiedSend"
+            style="@style/Widget.Material3.Button"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="12dp"
+            android:text="@string/copied_send"
+            android:textAllCaps="false" />
+    </LinearLayout>
+
+    <!-- "Put Tabsend first" (item 4): once, after the first send. Got it or the X ends it. -->
+    <LinearLayout
+        android:id="@+id/pinTip"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="16dp"
+        android:background="@drawable/bg_tip_card"
+        android:orientation="vertical"
+        android:paddingStart="16dp"
+        android:paddingTop="16dp"
+        android:paddingEnd="8dp"
+        android:paddingBottom="8dp"
+        android:visibility="gone">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal">
+
+            <FrameLayout
+                android:layout_width="44dp"
+                android:layout_height="44dp"
+                android:importantForAccessibility="noHideDescendants">
+
+                <ImageView
+                    android:layout_width="40dp"
+                    android:layout_height="40dp"
+                    android:importantForAccessibility="no"
+                    android:src="@mipmap/ic_launcher_round" />
+
+                <FrameLayout
+                    android:layout_width="20dp"
+                    android:layout_height="20dp"
+                    android:layout_gravity="bottom|end"
+                    android:background="@drawable/bg_badge_ring"
+                    android:padding="2dp">
+
+                    <ImageView
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:background="@drawable/bg_step_badge"
+                        android:importantForAccessibility="no"
+                        android:padding="3dp"
+                        android:src="@drawable/ic_pin"
+                        app:tint="@color/ts_on_accent" />
+                </FrameLayout>
+            </FrameLayout>
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="12dp"
+                android:layout_weight="1"
+                android:orientation="vertical"
+                android:paddingTop="2dp">
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:accessibilityHeading="true"
+                    android:text="@string/pin_tip_title"
+                    android:textAppearance="@style/TextAppearance.Material3.TitleMedium"
+                    android:textColor="?attr/colorOnSurface" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:text="@string/pin_tip_body"
+                    android:textAppearance="@style/TextAppearance.Tabsend.RowDetail" />
+            </LinearLayout>
+
+            <ImageButton
+                android:id="@+id/pinTipClose"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:layout_marginTop="-12dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/pin_tip_close"
+                android:src="@drawable/ic_close"
+                app:tint="@color/ts_phone_muted" />
+        </LinearLayout>
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/pinTipGotIt"
+            style="@style/Widget.Tabsend.Button.Tertiary"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="end"
+            android:text="@string/pin_tip_got_it" />
+    </LinearLayout>
+</LinearLayout>

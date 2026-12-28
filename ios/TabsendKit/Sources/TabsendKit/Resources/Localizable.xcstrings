@@ -1109,6 +1109,23 @@
         }
       }
     },
+    "New link" : {
+      "comment" : "Notification text when a link arrived but Tabsend could not fetch it in time to show its title and address, for example on a phone not unlocked since it restarted. Also the words on the lock screen in place of the title and address when the phone hides previews (Show Previews set to When Unlocked or Never). Same words as the NEW_LINK text the phone shows from the push itself. Opening Tabsend shows the link.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neuer Link"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New link"
+          }
+        }
+      }
+    },
     "Newest first, every device in your group. The last %lld are kept on this phone." : {
       "comment" : "Footnote under the history list when the relay keeps the group's history. %lld is how many tabs this phone keeps, such as 50.",
       "localizations" : {
@@ -1242,6 +1259,23 @@
         }
       }
     },
+    "Not used in 30 days" : {
+      "comment" : "Status of a device in the device list when it has not been open for more than 30 days: \"Chrome · Not used in 30 days\". Shown in grey. Links can still be sent to it. Keep it short.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seit 30 Tagen nicht benutzt"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not used in 30 days"
+          }
+        }
+      }
+    },
     "Nothing picked them up, and the relay has stopped holding them. Open Tabsend to see which, and to send them again." : {
       "comment" : "Notification body for several tabs that never arrived. \"Them\" are the tabs. The relay is the server.",
       "localizations" : {
@@ -1340,6 +1374,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Replace %@"
+          }
+        }
+      }
+    },
+    "Replaced by %@? Not online since %@." : {
+      "comment" : "Small line under a device in the device list, when a newer device with the same name joined later (Tabsend was probably reinstalled). Two small buttons follow: Remove and Keep. The first %@ is the newer device's name, such as \"Dia 2\"; the second is the day the old one was last online, such as \"Nov 5\".",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ersetzt durch %1$@? Nicht online seit %2$@."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Replaced by %1$@? Not online since %2$@."
           }
         }
       }
@@ -1483,23 +1534,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sent to %@"
-          }
-        }
-      }
-    },
-    "Sent to %@. Opens when it wakes" : {
-      "comment" : "Share-sheet confirmation when the receiving device is asleep and will open the tab when it wakes. %@ is the name of the receiving device. Keep it short: it is a toast.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "An %1$@ gesendet. Öffnet sich beim Aufwachen des Geräts"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sent to %@. Opens when it wakes"
           }
         }
       }
@@ -2823,6 +2857,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "“%@” is waiting for a new device"
+          }
+        }
+      }
+    },
+    "“%@” went offline shortly before this phone was set up. If Tabsend was reinstalled here, replace it so links come to this phone." : {
+      "comment" : "Message of the question shown right after this phone pairs, when the group holds an old copy of it that went offline minutes or hours ago (Tabsend was just reinstalled). %@ is the old device's full name, in curly quotes.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„%@“ ging kurz vor der Einrichtung dieses Telefons offline. Wenn Tabsend hier neu installiert wurde, ersetze es, damit Links an dieses Telefon gehen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” went offline shortly before this phone was set up. If Tabsend was reinstalled here, replace it so links come to this phone."
           }
         }
       }

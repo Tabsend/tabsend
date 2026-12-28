@@ -110,7 +110,9 @@ object Replacing {
      * The old entry this phone may be replacing, or null. A candidate is another entry
      * that is not this phone and not on its removed list; is the same kind; has the same
      * app name once the counter is stripped and the same computer name; is offline and
-     * was last seen more than a day before [nowMs]; and joined, and was last seen, before
+     * was last seen more than a day before [nowMs], or at any time when the names clash
+     * exactly ([isNameClash]: a quick reinstall, "S24 von Benjamin 2" minutes after
+     * "S24 von Benjamin", owner 2026-11-12); and joined, and was last seen, before
      * this phone joined. With several, the one seen most recently; ties go to the newer
      * `createdAt`, then the larger id, so every client picks the same one.
      */
@@ -134,7 +136,7 @@ object Replacing {
             if (e.presence == "online") continue
             val seen = strictIsoMillis(e.lastSeenAt) ?: continue
             val created = strictIsoMillis(e.createdAt) ?: continue
-            if (nowMs - seen <= REPLACE_QUIET_MS) continue
+            if (nowMs - seen <= REPLACE_QUIET_MS && !isNameClash(self.label, e.label)) continue
             if (created >= selfCreated || seen >= selfCreated) continue
             val theirs = replacingKey(e.label)
             if (theirs.app != mine.app || theirs.computer != mine.computer) continue
@@ -151,6 +153,92 @@ object Replacing {
             }
         }
         return best
+    }
+
+    /**
+     * True when [newerLabel] carries exactly [olderLabel]'s name, or that name plus the
+     * relay's counter: "Dia 2 · Mac" and "Dia · Mac", "S24 von Benjamin 2" and "S24 von
+     * Benjamin". The computer halves must be equal. False when the older app name already
+     * ends in a counter-shaped number ("Pixel 8", "Dia 2"): the dedupe continues such a
+     * series ("Pixel 8" to "Pixel 9"), so a clash there cannot be told from two real devices.
+     */
+    fun isNameClash(newerLabel: String, olderLabel: String): Boolean {
+        val n = splitLabel(newerLabel)
+        val o = splitLabel(olderLabel)
+        if (n.computer != o.computer) return false
+        if (o.app.isEmpty() || withoutCounter(o.app) != o.app) return false
+        return n.app == o.app || withoutCounter(n.app) == o.app
+    }
+
+    /** Both halves normalized, the counter kept. */
+    private fun splitLabel(label: String): Key {
+        val i = label.indexOf(SEP)
+        val app = if (i == -1) label else label.substring(0, i)
+        val computer = if (i == -1) "" else label.substring(i + SEP.length)
+        return Key(normalizeName(app), normalizeName(computer))
+    }
+
+    /** An old entry that a newer one with its name seems to have replaced. */
+    data class ReplacedPair(val old: Endpoint, val newer: Endpoint)
+
+    /**
+     * "Replaced by Dia 2?" on the old entry's row in this phone's device list (PLANS.md
+     * P-31 item 5, owner 2026-11-12). The mirror of `findReplacedOthers` in
+     * `shared/src/replacing.ts`; all clients run `shared/vectors/replacing-others.json`.
+     *
+     * An old entry is listed when it is not [viewerId], not on [removed] and not on [kept]
+     * (the old ids "Keep" was tapped for on this phone); is offline and was last seen more
+     * than a day before [nowMs]; and a newer entry exists that is not removed, is the same
+     * kind, clashes with its name ([isNameClash]), joined after it and more than a day
+     * before [nowMs], and was last seen after it. With several newer entries, the one seen
+     * most recently, then the newer `createdAt`, then the larger id. Pairs come sorted by
+     * the old entry's id (UTF-16 code units, Kotlin's own String order).
+     *
+     * Nothing here answers or accepts the newer entry (L1): the row's only action is the
+     * ordinary Remove of the old one, and "Keep" only hides the line on this phone.
+     */
+    fun findReplacedOthers(
+        viewerId: String,
+        list: List<Endpoint>,
+        removed: Collection<String>,
+        kept: Collection<String>,
+        nowMs: Long,
+    ): List<ReplacedPair> {
+        val out = mutableListOf<ReplacedPair>()
+        for (old in list) {
+            if (old.id == viewerId || old.id in removed || old.id in kept) continue
+            if (old.presence == "online") continue
+            val oldSeen = strictIsoMillis(old.lastSeenAt) ?: continue
+            val oldCreated = strictIsoMillis(old.createdAt) ?: continue
+            if (nowMs - oldSeen <= REPLACE_QUIET_MS) continue
+
+            var best: Endpoint? = null
+            var bestSeen = 0L
+            var bestCreated = 0L
+            for (n in list) {
+                if (n.id == old.id || n.id in removed) continue
+                if (n.kind != old.kind) continue
+                val seen = strictIsoMillis(n.lastSeenAt) ?: continue
+                val created = strictIsoMillis(n.createdAt) ?: continue
+                if (created <= oldCreated || seen <= oldSeen) continue
+                if (nowMs - created <= REPLACE_QUIET_MS) continue
+                if (!isNameClash(n.label, old.label)) continue
+                val current = best
+                if (
+                    current == null ||
+                    seen > bestSeen ||
+                    (seen == bestSeen && created > bestCreated) ||
+                    (seen == bestSeen && created == bestCreated && n.id > current.id)
+                ) {
+                    best = n
+                    bestSeen = seen
+                    bestCreated = created
+                }
+            }
+            best?.let { out += ReplacedPair(old, it) }
+        }
+        out.sortWith { a, b -> a.old.id.compareTo(b.old.id) }
+        return out
     }
 
     /** How "Replace" ended. */

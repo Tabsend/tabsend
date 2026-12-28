@@ -67,6 +67,11 @@ enum Notifications {
             AppModel.shared.refreshGroupResetCard()
             return
         }
+        // The one reminder (P-32 item 6): "Tap to see how" opens the guide.
+        if kind == SendGuide.reminderKind {
+            AppModel.shared.openSendGuide()
+            return
+        }
         guard let urlString, let url = LinkURLPolicy.openableURL(from: urlString) else { return }
         UIApplication.shared.open(url)
         // The tap comes back through the app on iOS, so the inbox can simply see
@@ -99,6 +104,30 @@ enum Notifications {
 
     static func postGroupReset(_ reset: GroupResetState) async {
         await LinkNotification.postGroupReset(reset)
+    }
+
+    /// The one reminder to send from this phone (docs/PLANS.md P-32 item 6), at `date`. It
+    /// checks nothing when it fires, so every send takes it down (`SendGuide.cancelReminder`).
+    /// Local: nothing goes to the relay or the wake-up service.
+    static func scheduleSendReminder(at date: Date) async {
+        let content = UNMutableNotificationContent()
+        content.title = String(
+            localized: "Send links from this phone",
+            comment: "Title of the one reminder, 3 days after pairing, when this phone has never sent a link. Tapping it opens the screen that shows how to send."
+        )
+        content.body = String(
+            localized: "In any app, tap Share and choose Tabsend. Tap to see how.",
+            comment: "Text of the one reminder under \"Send links from this phone\". Share is the system's Share button; use the word iOS shows on it. \"Tap to see how\" means tapping this notification."
+        )
+        content.sound = .default
+        content.userInfo = [LinkNotification.kindKey: SendGuide.reminderKind]
+        let parts = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: date)
+        let request = UNNotificationRequest(
+            identifier: SendGuide.reminderIdentifier,
+            content: content,
+            trigger: UNCalendarNotificationTrigger(dateMatching: parts, repeats: false)
+        )
+        _ = try? await UNUserNotificationCenter.current().add(request)
     }
 
     static func installDelegate() {

@@ -103,15 +103,18 @@ export interface DeviceRow {
   isSelf: boolean
   /** kind === 'console' — shown, but marked "console" and never a send target. */
   isConsole: boolean
-  /** Offline past the 30-day stale horizon (time.ts) — likely abandoned/reinstalled. */
+  /**
+   * Offline past the 30-day stale horizon (time.ts), likely abandoned or reinstalled:
+   * the row says "Not used in 30 days". A row says nothing else about a device's status
+   * unless something is wrong (owner ruling 2026-11-12).
+   */
   stale: boolean
   /**
-   * False once the relay stops answering: the list on screen is then whatever
-   * the last successful refresh returned, and its `presence` ages with it.
+   * The newer entry with this one's name that seems to have replaced it
+   * (`findReplacedOthers`, P-31 item 5): the row says "Replaced by Dia 2? Not online
+   * since October 30." with Remove and Keep.
    */
-  presenceKnown: boolean
-  presence: PresenceStatus
-  lastSeenLabel: string
+  replacedBy?: Endpoint
 }
 
 /** The console's live connection to the relay's fast path. */
@@ -128,4 +131,9 @@ export interface ReplaceOfferView {
   /** The name half, for the question and the button. */
   appName: string
   lastSeenAt: string
+  /**
+   * Last seen within the day before this console paired: offered only because of the
+   * name clash (a quick reinstall). The body then says it went offline shortly before.
+   */
+  recent: boolean
 }

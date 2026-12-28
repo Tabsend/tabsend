@@ -81,8 +81,8 @@
                 android:textAppearance="@style/TextAppearance.Material3.BodyMedium"
                 android:textColor="@color/ts_on_inverse_surface" />
 
-            <!-- The second line where a state has one: the tab's name, "Opens
-                 there when it wakes", or the reason it didn't go. -->
+            <!-- The second line where a state has one: the tab's name, or the
+                 reason it didn't go. -->
             <TextView
                 android:id="@+id/toastDetail"
                 android:layout_width="match_parent"

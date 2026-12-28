@@ -174,23 +174,35 @@ struct PairedView: View {
                     }
                 }
 
-                Section {
-                    ForEach(model.endpoints) { endpoint in
-                        deviceRow(endpoint, selfId: reg.endpointId)
+                // Grouped only to keep the List's block under ten children.
+                Group {
+                    let footer = model.devicesFooter
+                    Section {
+                        let replaced = model.replacedPairs(selfId: reg.endpointId)
+                        ForEach(model.endpoints) { endpoint in
+                            deviceRow(
+                                endpoint, selfId: reg.endpointId,
+                                replacedBy: Self.newer(for: endpoint, in: replaced)
+                            )
+                        }
+                        if !hasOtherDevices(selfId: reg.endpointId) {
+                            Text("No other devices yet.")
+                                .font(.body)
+                                .foregroundColor(Palette.muted)
+                                .panelRow()
+                        }
+                    } header: {
+                        PanelSectionHeader("Your devices")
+                    } footer: {
+                        devicesFooter(footer)
                     }
-                    if !hasOtherDevices(selfId: reg.endpointId) {
-                        Text("No other devices yet.")
-                            .font(.body)
-                            .foregroundColor(Palette.muted)
-                            .panelRow()
-                    }
-                } header: {
-                    PanelSectionHeader("Your devices")
-                } footer: {
-                    // A newcomer's first list: this phone and nothing else. Say what to do next.
-                    if !hasOtherDevices(selfId: reg.endpointId) {
-                        Text("Add your computer or another phone to send your first link.")
-                            .foregroundColor(Palette.muted)
+                    // A copied link takes the reminder line's place (P-32 item 5), so the
+                    // home screen has one spot for sending.
+                    if footer == .copiedLink {
+                        Section {
+                            copiedLinkRow
+                                .panelRow()
+                        }
                     }
                 }
 
@@ -241,9 +253,15 @@ struct PairedView: View {
                     }
                 }
 
-                // P-22: one gentle ask to share, under the primary action. The rules for when
-                // it shows are `InAppAsks.shareBox`.
-                if let variant = model.shareBoxVariant {
+                // One card at a time under the primary action, the tip first (P-32 item 4):
+                // the tip to put Tabsend first, else P-22's gentle ask to share. The rules for
+                // when each shows are `SendGuide.pinTip` and `InAppAsks.shareBox`.
+                if model.pinTipShowing {
+                    Section {
+                        pinTip
+                            .panelRow()
+                    }
+                } else if let variant = model.shareBoxVariant {
                     Section {
                         shareBox(variant)
                             .panelRow()
@@ -267,7 +285,17 @@ struct PairedView: View {
         .onAppear {
             model.refreshHistory()
             model.noteHomeShown()
+            model.refreshClipboard()
         }
+        // Something was copied while Home is on screen (iOS says so only to the app in front).
+        .onReceive(NotificationCenter.default.publisher(for: UIPasteboard.changedNotification)) { _ in
+            model.refreshClipboard()
+        }
+        // The "Send from this phone" step waits while a sheet is up here (P-32).
+        .onChange(of: anySheetOpen) { open in
+            model.homeSheetOpen = open
+        }
+
         // The same confirmation the extension and the console ask, word for word.
         .confirmationDialog(
             removing.map { target in
@@ -319,6 +347,166 @@ struct PairedView: View {
             ActivityView(text: InAppAsks.shareText)
                 .presentationDetents([.medium, .large])
         }
+    }
+
+    /// Any sheet of this screen is up.
+    private var anySheetOpen: Bool {
+        minted != nil || accountPage != nil || showShareSheet
+    }
+
+    // MARK: how to send from this phone (P-32)
+
+    /// Under "Your devices": the reminder line, or what to do with no other device yet.
+    @ViewBuilder
+    private func devicesFooter(_ footer: SendGuide.DevicesFooter) -> some View {
+        switch footer {
+        case .addDevice:
+            // A newcomer's first list: this phone and nothing else. Say what to do next.
+            Text("Add your computer or another phone to send your first link.")
+                .foregroundColor(Palette.muted)
+        case .reminder:
+            // Always there while there is a device to send to, and never closed (item 2).
+            // The whole line opens the guide, so the target is larger than its last words.
+            Button {
+                model.openSendGuide()
+            } label: {
+                (Text("To send a link, tap \(Image(systemName: "square.and.arrow.up")) Share in any app and choose Tabsend.")
+                    .foregroundColor(Palette.muted)
+                    + Text(verbatim: " ")
+                    + Text("Show me how")
+                    .foregroundColor(Palette.accent))
+                    .multilineTextAlignment(.leading)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint(Text("Shows how to send a link from this phone."))
+        case .copiedLink, .none:
+            EmptyView()
+        }
+    }
+
+    /// "You copied a link" with Apple's own Paste button (`UIPasteControl` under SwiftUI's
+    /// `PasteButton`): the link is read only on that tap, with no "Allow Paste" question, and
+    /// then the device picker opens. Never sent without the tap; nothing keeps the clipboard.
+    private var copiedLinkRow: some View {
+        HStack(spacing: 12) {
+            SymbolTile(systemName: "link", color: Palette.accentFill)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("You copied a link")
+                    .font(.body.weight(.semibold))
+                    .foregroundColor(.primary)
+                Text("Tap Paste to send it to a device.")
+                    .font(.footnote)
+                    .foregroundColor(Palette.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .accessibilityElement(children: .combine)
+            Spacer(minLength: 4)
+            PasteButton(supportedContentTypes: [.url, .plainText]) { providers in
+                Self.readLink(from: providers) { text in
+                    model.pasted(text)
+                }
+            }
+            .labelStyle(.titleAndIcon)
+            .buttonBorderShape(.capsule)
+            .tint(Palette.accentFill)
+            .fixedSize()
+        }
+        .padding(.vertical, 2)
+        // The device picker for the pasted link, the same plain list Send again offers,
+        // pointing at this row. The link comes from `presenting`: closing the picker clears
+        // `pastedLink` before a button's action runs.
+        .confirmationDialog(
+            "Send link to",
+            isPresented: Binding(
+                get: { model.pastedLink != nil },
+                set: { if !$0 { model.pastedLink = nil } }
+            ),
+            titleVisibility: .visible,
+            presenting: model.pastedLink
+        ) { link in
+            ForEach(model.sendTargets) { device in
+                Button(device.label) {
+                    Task { await model.sendPasted(link, to: device) }
+                }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: { link in
+            Text(verbatim: link)
+        }
+    }
+
+    /// The first web address or text among what Paste handed over, on the main thread.
+    private static func readLink(from providers: [NSItemProvider], then use: @escaping @MainActor (String) -> Void) {
+        guard let provider = providers.first else { return }
+        let deliver: (String?) -> Void = { text in
+            guard let text else { return }
+            DispatchQueue.main.async { MainActor.assumeIsolated { use(text) } }
+        }
+        if provider.canLoadObject(ofClass: URL.self) {
+            _ = provider.loadObject(ofClass: URL.self) { url, _ in deliver(url?.absoluteString) }
+        } else if provider.canLoadObject(ofClass: String.self) {
+            _ = provider.loadObject(ofClass: String.self) { text, _ in deliver(text) }
+        }
+    }
+
+    /// "Put Tabsend first": once, the next time the app opens after the first send (item 4).
+    private var pinTip: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .top) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Put Tabsend first")
+                        .font(.headline)
+                        .foregroundColor(.primary)
+                    Text("In the share sheet, swipe the row of apps to the end and tap More. Tap Edit, then add Tabsend to Favorites.")
+                        .font(.subheadline)
+                        .foregroundColor(Palette.muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .accessibilityElement(children: .combine)
+                Spacer(minLength: 8)
+                Button {
+                    model.pinTipHandled()
+                } label: {
+                    Image(systemName: "xmark")
+                        .font(.caption.weight(.bold))
+                        .foregroundColor(Palette.muted)
+                        .frame(width: 28, height: 28)
+                        .background(Circle().fill(Palette.slot))
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.borderless)
+                .padding(.trailing, -8)
+                .padding(.top, -8)
+                .accessibilityLabel(Text("Close tip"))
+            }
+            HStack(spacing: 10) {
+                TabsendMark()
+                    .frame(width: 36, height: 36)
+                    .padding(2)
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 11, style: .continuous)
+                            .stroke(Palette.accentFill, lineWidth: 1.5)
+                    )
+                ForEach(0..<3, id: \.self) { _ in
+                    RoundedRectangle(cornerRadius: 9, style: .continuous)
+                        .fill(Palette.slot)
+                        .frame(width: 36, height: 36)
+                }
+                Spacer(minLength: 8)
+                Button {
+                    model.pinTipHandled()
+                } label: {
+                    Text("Got it")
+                }
+                .buttonStyle(.bordered)
+                .buttonBorderShape(.capsule)
+                .tint(Palette.accent)
+            }
+            .accessibilityElement(children: .contain)
+        }
+        .padding(.vertical, 4)
     }
 
     // MARK: share box (P-22)
@@ -401,65 +589,76 @@ struct PairedView: View {
     /// One row of "Your devices". Split out of `body` to keep that expression small
     /// enough to type-check fast.
     @ViewBuilder
-    private func deviceRow(_ endpoint: Endpoint, selfId: String) -> some View {
-        HStack(spacing: 8) {
-            DeviceRow(
-                name: endpoint.label,
-                symbol: endpoint.themeSymbol,
-                kind: endpoint.kindWord,
-                presence: endpoint.isOnline ? .online : .offline,
-                note: endpoint.id == selfId
-                    ? String(
-                        localized: "this phone",
-                        comment: "Replaces the status of the device list row that is this phone: \"iPhone · this phone\". Lowercase, short."
-                    )
-                    : nil,
-                // Sending is paused: only on the relay's word (screen 8), never from a date.
-                pausedLine: GroupService.pausedLine(
-                    model.servicePlan,
+    private func deviceRow(_ endpoint: Endpoint, selfId: String, replacedBy newer: Endpoint?) -> some View {
+        // Sending is paused: only on the relay's word (screen 8), never from a date.
+        let pausedLine = GroupService.pausedLine(
+            model.servicePlan,
+            kind: endpoint.kindWord,
+            isThisPhone: endpoint.id == selfId
+        )
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 8) {
+                DeviceRow(
+                    name: endpoint.label,
+                    symbol: endpoint.themeSymbol,
                     kind: endpoint.kindWord,
-                    isThisPhone: endpoint.id == selfId
-                ),
-                isUninstalled: endpoint.uninstalledAt != nil && endpoint.id != selfId
-            )
-            // Google or Apple proved Tabsend uninstalled there (PLANS P-31 item 3): Remove is
-            // the one fix, so it sits on the row (owner's pick B, 2026-11-09). Asks first,
-            // like every other Remove.
-            if endpoint.uninstalledAt != nil && endpoint.id != selfId {
-                Button(role: nil) {
-                    removing = RemoveTarget(id: endpoint.id, label: endpoint.label)
+                    note: endpoint.id == selfId
+                        ? String(
+                            localized: "this phone",
+                            comment: "Replaces the status of the device list row that is this phone: \"iPhone · this phone\". Lowercase, short."
+                        )
+                        : nil,
+                    // Sending is paused: only on the relay's word (screen 8), never from a date.
+                    pausedLine: pausedLine,
+                    // Only a problem is shown; a healthy device says nothing about presence.
+                    problem: Chooser.problem(
+                        for: endpoint,
+                        isThisDevice: endpoint.id == selfId,
+                        paused: pausedLine != nil
+                    )
+                )
+                // Google or Apple proved Tabsend uninstalled there (PLANS P-31 item 3): Remove is
+                // the one fix, so it sits on the row (owner's pick B, 2026-11-09). Asks first,
+                // like every other Remove.
+                if endpoint.uninstalledAt != nil && endpoint.id != selfId {
+                    Button(role: nil) {
+                        removing = RemoveTarget(id: endpoint.id, label: endpoint.label)
+                    } label: {
+                        // The same word, and catalog entry, as the row's other Removes.
+                        Text("Remove")
+                            .foregroundColor(Palette.danger)
+                            .frame(minHeight: 44)
+                    }
+                    .buttonStyle(.borderless)
+                    .accessibilityLabel(
+                        String(
+                            localized: "Remove \(endpoint.label)",
+                            comment: "Spoken name of the Remove button on the row of a phone Tabsend was uninstalled from. %@ is the device name."
+                        )
+                    )
+                }
+                // One "More" menu on every row (Rename, and Remove for the other devices), so
+                // neither is a hidden gesture or a tap on the name. Borderless, so only the
+                // button is a tap target and not the whole List row.
+                Menu {
+                    deviceActions(endpoint, selfId: selfId)
                 } label: {
-                    // The same word, and catalog entry, as the row's other Removes.
-                    Text("Remove")
-                        .foregroundColor(Palette.danger)
-                        .frame(minHeight: 44)
+                    Image(systemName: "ellipsis")
+                        .font(.body)
+                        .frame(minWidth: 44, minHeight: 44)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.borderless)
                 .accessibilityLabel(
                     String(
-                        localized: "Remove \(endpoint.label)",
-                        comment: "Spoken name of the Remove button on the row of a phone Tabsend was uninstalled from. %@ is the device name."
+                        localized: "More for \(endpoint.label)",
+                        comment: "Spoken name of the More button on a device row, which opens Rename and Remove. %@ is the device name."
                     )
                 )
             }
-            // One "More" menu on every row (Rename, and Remove for the other devices), so
-            // neither is a hidden gesture or a tap on the name. Borderless, so only the
-            // button is a tap target and not the whole List row.
-            Menu {
-                deviceActions(endpoint, selfId: selfId)
-            } label: {
-                Image(systemName: "ellipsis")
-                    .font(.body)
-                    .frame(minWidth: 44, minHeight: 44)
-                    .contentShape(Rectangle())
+            if let newer {
+                replacedLine(endpoint, newer: newer)
             }
-            .buttonStyle(.borderless)
-            .accessibilityLabel(
-                String(
-                    localized: "More for \(endpoint.label)",
-                    comment: "Spoken name of the More button on a device row, which opens Rename and Remove. %@ is the device name."
-                )
-            )
         }
         .panelRow()
         // Every other device can be removed from here; this phone leaves through Unpair
@@ -478,6 +677,65 @@ struct PairedView: View {
         .contextMenu {
             deviceActions(endpoint, selfId: selfId)
         }
+    }
+
+    /// The newer entry that seems to have replaced `endpoint`, if any. Ids compared as
+    /// UTF-16 code units, like the rule itself (L6).
+    private static func newer(
+        for endpoint: Endpoint, in pairs: [Replacing.ReplacedPair<Endpoint>]
+    ) -> Endpoint? {
+        pairs.first { $0.old.id.utf16.elementsEqual(endpoint.id.utf16) }?.newer
+    }
+
+    /// "Replaced by Dia 2? Not online since Nov 5." under an old entry's name, with the
+    /// row's ordinary Remove (and its confirmation) and Keep, which only hides the line on
+    /// this phone (docs/PLANS.md P-31 item 5, owner's pick: a line on the row). Neither
+    /// button answers or accepts the newer device (SECURITY_REVIEW.md L1).
+    private func replacedLine(_ endpoint: Endpoint, newer: Endpoint) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(verbatim: ReplacingCopy.replacedLine(
+                newerLabel: newer.label, oldLastSeenAt: endpoint.lastSeenAt
+            ))
+                .font(.subheadline)
+                .foregroundColor(Palette.muted)
+                .fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: 20) {
+                Button {
+                    removing = RemoveTarget(id: endpoint.id, label: endpoint.label)
+                } label: {
+                    // The same word, and catalog entry, as the row's other Removes.
+                    Text("Remove")
+                        .foregroundColor(Palette.danger)
+                        .frame(minHeight: 44)
+                }
+                .accessibilityLabel(
+                    String(
+                        localized: "Remove \(endpoint.label)",
+                        comment: "Spoken name of the Remove button on the row of a phone Tabsend was uninstalled from. %@ is the device name."
+                    )
+                )
+                Button {
+                    model.keepReplaced(id: endpoint.id)
+                } label: {
+                    Text(
+                        "Keep",
+                        comment: "Small button under a device in the device list, beside Remove, on the line \"Replaced by Dia 2? Not online since Nov 5.\". Keeps the old device and hides the line on this phone. One short word."
+                    )
+                        .foregroundColor(Palette.accent)
+                        .frame(minHeight: 44)
+                }
+                .accessibilityLabel(
+                    String(
+                        localized: "Keep \(endpoint.label)",
+                        comment: "Spoken name of the Keep button under a device that a newer one with the same name may have replaced. Keeps it and hides the question on this phone. %@ is the old device's name."
+                    )
+                )
+            }
+            .font(.subheadline)
+            .buttonStyle(.borderless)
+        }
+        // Under the name, past the device's symbol tile (30 points and 12 of spacing).
+        .padding(.leading, 42)
     }
 
     /// The actions of a device row, for its More menu and its long-press menu.

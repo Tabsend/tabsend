@@ -43,7 +43,7 @@ echo "password manager first. Nothing shows while you type; that is normal."
 echo
 
 # RSA 4096, valid about 27 years (Google asks for at least 25). PKCS12 uses one password
-# for the file and the key, which is what build-play-bundle.sh expects.
+# for the file and the key, which is what sign-play-bundle.sh expects.
 "$KEYTOOL" -genkeypair \
   -keystore "$KEY_FILE" -storetype PKCS12 \
   -alias upload -keyalg RSA -keysize 4096 -validity 10000 \
@@ -54,4 +54,4 @@ echo
 echo "Done. The upload key is in:"
 echo "  $KEY_FILE"
 echo "Put a copy of that file in your password manager, next to the password."
-echo "build-play-bundle.sh prints the key's fingerprint each time it builds."
+echo "sign-play-bundle.sh checks the key's fingerprint each time it signs."

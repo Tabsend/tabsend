@@ -6,6 +6,7 @@ import {
   dismissVanished,
   type Endpoint,
   endpointsKnownTo,
+  findReplacedOthers,
   findReplacedSelf,
   type GroupKeyRecord,
   type GroupResetState,
@@ -17,9 +18,11 @@ import {
   type Platform,
   type PushSubscription,
   parseVouch,
+  REPLACE_QUIET_MS,
   removeDevice,
   type ServerStreamEvent,
   settleNotices,
+  strictIsoMillis,
   vouchTags,
   watchDevices,
   withVouch,
@@ -64,11 +67,13 @@ import {
   defaultKv,
   type KeyValue,
   loadDismissedGroupReset,
+  loadKeptDevices,
   loadKeyring,
   loadNewDeviceWatch,
   loadPairingVouch,
   loadSession,
   saveDismissedGroupReset,
+  saveKeptDevices,
   saveKeyring,
   saveNewDeviceWatch,
   savePairingVouch,
@@ -180,6 +185,11 @@ export class Controller {
    * copy of this console, offered once, right after this console paired. Null otherwise.
    */
   readonly replaceOffer: Signal<ReplaceOfferView | null> = signal<ReplaceOfferView | null>(null)
+  /**
+   * The old entries answered "Keep" on a "Replaced by Dia 2?" line in this console
+   * (PLANS.md P-31 item 5), for this pairing. Local only.
+   */
+  readonly kept: Signal<string[]> = signal<string[]>([])
   private leaving = false
 
   private stream: StreamClient | null = null
@@ -222,6 +232,7 @@ export class Controller {
       return
     }
     this.session.set(stored)
+    this.kept.set(loadKeptDevices(stored.endpointId, this.deps.kv))
     this.keyring.set(loadKeyring(this.deps.kv))
     this.showWatch(loadNewDeviceWatch(this.deps.kv), stored)
     // Render the cache first, then go to the relay: the panel is useful offline
@@ -295,6 +306,7 @@ export class Controller {
       }
       saveSession(session, this.deps.kv)
       this.session.set(session)
+      this.kept.set(loadKeptDevices(session.endpointId, this.deps.kv))
       this.phase.set('ready')
       this.status.set({ kind: 'idle', message: '' })
       await this.refreshConfig()
@@ -355,6 +367,7 @@ export class Controller {
     this.review.set([])
     this.vanished.set([])
     this.groupReset.set(null)
+    this.kept.set([])
     this.pendingReset = null
     this.stoppedReset = undefined
     this.history.set([])
@@ -630,6 +643,7 @@ export class Controller {
   /** Asked only here, right after pairing; never on a later load. */
   private offerReplace(session: ConsoleSession): void {
     const old = this.replacedSelf(this.endpoints.get(), session)
+    const seen = old ? strictIsoMillis(old.lastSeenAt) : null
     this.replaceOffer.set(
       old
         ? {
@@ -637,9 +651,43 @@ export class Controller {
             label: old.label,
             appName: appNameOf(old.label),
             lastSeenAt: old.lastSeenAt,
+            recent: seen !== null && this.deps.now() - seen <= REPLACE_QUIET_MS,
           }
         : null,
     )
+  }
+
+  /**
+   * "Replaced by Dia 2?" (PLANS.md P-31 item 5): each old entry in the list, by id,
+   * with the newer one that seems to have replaced it, by the shared rule
+   * (`findReplacedOthers`), leaving out what this console removed or kept.
+   */
+  replacedByOld(): Map<string, Endpoint> {
+    const session = this.session.get()
+    const list = this.endpoints.get()
+    const kept = this.kept.get()
+    if (!session) return new Map()
+    const watch = loadNewDeviceWatch(this.deps.kv)
+    const removed = watch?.selfId === session.endpointId ? (watch.removed ?? []) : []
+    return new Map(
+      findReplacedOthers(session.endpointId, list, removed, kept, this.deps.now()).map(
+        (p) => [p.old.id, p.newer] as const,
+      ),
+    )
+  }
+
+  /**
+   * "Keep" on that line: hide it in this console. Nothing is sent to the relay, and
+   * no device is answered or accepted (SECURITY_REVIEW.md L1).
+   */
+  keepReplaced(endpointId: string): void {
+    const session = this.session.get()
+    if (!session) return
+    const ids = this.kept.get()
+    if (ids.includes(endpointId)) return
+    const next = [...ids, endpointId]
+    saveKeptDevices(session.endpointId, next, this.deps.kv)
+    this.kept.set(next)
   }
 
   /** "Keep both": nothing changes. */

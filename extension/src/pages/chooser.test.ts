@@ -92,7 +92,6 @@ function target(
     isPrimary: false,
     isRecent: false,
     stale: false,
-    presenceKnown: true,
     ...flags,
   } as unknown as ChooserRow
 }
@@ -103,8 +102,8 @@ function view(): ChooserView {
     targets: [
       target('ep-phone', 'Pixel 9', 'mobile', { presence: 'online', isPrimary: true }),
       target('ep-arc', 'Arc', 'browser'),
-      target('ep-old', 'Old iPad', 'browser', { stale: true, lastSeenMinutes: 60 * 24 * 40 }),
-      target('ep-pc', 'Home PC', 'console', { presenceKnown: false, lastSeenMinutes: 180 }),
+      target('ep-old', 'Old iPad', 'browser', { stale: true, lastSeenMinutes: 60 * 24 * 31 }),
+      target('ep-pc', 'Home PC', 'console', { lastSeenMinutes: 180 }),
       target('ep-lost', 'Ghost', 'browser', { unreachable: true }),
     ],
     pending: [{ targetEndpointId: 'ep-phone', count: 2 }],
@@ -232,24 +231,27 @@ afterEach(() => {
 })
 
 describe('the popup in English', () => {
-  it('reads every device row as it always did', async () => {
+  // Owner ruling 2026-11-12: a row says nothing about status unless something is wrong.
+  it('says no status for a healthy device, only a problem where there is one', async () => {
     await openPopup()
     const rows = buttonsIn('targets')
     expect(rows.map((b) => b.getAttribute('aria-label'))).toEqual([
-      'Send to Pixel 9, main, online',
-      'Send to Arc, offline, last seen 5m ago',
-      'Send to Old iPad, offline, last seen 40d ago',
-      'Send to Home PC, status unknown, last seen 3h ago',
-      'Send to Ghost, offline, last seen 5m ago',
+      'Send to Pixel 9, main',
+      'Send to Arc',
+      'Send to Old iPad, not used in 30 days',
+      'Send to Home PC',
+      'Send to Ghost, not connected',
     ])
     expect(rows.map(sub)).toEqual([
-      'Phone · online',
-      'Browser · offline · seen 5m ago',
-      'Browser · inactive',
-      'Computer · status unknown · seen 3h ago',
+      'Phone',
+      'Browser',
+      'Browser · not used in 30 days',
+      'Computer',
       'Browser · not connected',
     ])
     expect(rows[0]?.textContent).toContain('Main')
+    const words = everythingShown(['targets'])
+    expect(words).not.toMatch(/online|offline|seen|unknown|inactive/i)
   })
 
   it('says "uninstalled" in red for a phone Google or Apple reported gone (P-31 item 3)', async () => {
@@ -276,23 +278,32 @@ describe('the popup in English', () => {
     expect(status?.classList.contains('broken')).toBe(true)
   })
 
-  it('keeps the status as its own element, which a send swaps for "sending…"', async () => {
+  it('keeps a problem as its own element, which a send swaps for "sending…"', async () => {
     await openPopup()
-    answers.send = { ok: true, queued: false, offline: false, targetLabel: 'Arc' }
-    const arc = buttonsIn('targets')[1] as FakeElement
-    const status = arc.descendants().find((e) => e.classList.contains('last-seen'))
-    expect(status?.textContent).toBe('offline · seen 5m ago')
-    arc.click()
+    answers.send = { ok: true, offline: false, targetLabel: 'Old iPad' }
+    const old = buttonsIn('targets')[2] as FakeElement
+    const status = old.descendants().find((e) => e.classList.contains('last-seen'))
+    expect(status?.textContent).toBe('not used in 30 days')
+    old.click()
     expect(status?.textContent).toBe('sending…')
     await vi.waitFor(() => expect(page.byId('confirm').classList.contains('visible')).toBe(true))
+  })
+
+  it('adds "sending…" to a healthy row, and confirms the plain "Sent to X"', async () => {
+    await openPopup()
+    answers.send = { ok: true, offline: false, targetLabel: 'Arc' }
+    const arc = buttonsIn('targets')[1] as FakeElement
+    arc.click()
+    expect(sub(arc)).toBe('Browser · sending…')
+    await vi.waitFor(() => expect(page.byId('confirm').classList.contains('visible')).toBe(true))
+    expect(page.byId('confirm').textContent).toContain('Sent to Arc')
+    expect(page.byId('confirm').textContent).not.toMatch(/wakes/)
   })
 
   it('says how many tabs a click sends', async () => {
     answers.selection = 3
     await openPopup()
-    expect(buttonsIn('targets')[0]?.getAttribute('aria-label')).toBe(
-      'Send 3 tabs to Pixel 9, main, online',
-    )
+    expect(buttonsIn('targets')[0]?.getAttribute('aria-label')).toBe('Send 3 tabs to Pixel 9, main')
   })
 
   it('names the waiting tabs and the way out of each wait', async () => {
@@ -415,7 +426,6 @@ describe('the popup in the pseudo-locale', () => {
     answers.mint = 'Relay unavailable.'
     answers.send = {
       ok: false,
-      queued: false,
       offline: false,
       targetLabel: 'Arc',
       failure: { kind: 'relay-unauthorized' },
@@ -435,27 +445,21 @@ describe('the popup in the pseudo-locale', () => {
     renderDeviceList(
       list as unknown as HTMLElement,
       [
+        { endpointId: 'a', label: 'Pixel 8', isSelf: true, stale: false },
+        { endpointId: 'b', label: 'Pixel 9', isSelf: false, stale: true },
+        { endpointId: 'c', label: 'Pixel 7', isSelf: false, stale: false, uninstalled: true },
         {
-          endpointId: 'a',
-          label: 'Pixel 8',
-          isSelf: true,
-          online: true,
-          presenceKnown: true,
-          presenceLabel: '[online]',
-        },
-        {
-          endpointId: 'b',
-          label: 'Pixel 9',
+          endpointId: 'd',
+          label: 'Pixel 6',
           isSelf: false,
-          online: false,
-          presenceKnown: true,
-          presenceLabel: '[last seen 2h ago]',
+          stale: false,
+          replacedBy: { name: 'Pixel 6 2', lastSeenAt: '2026-10-30T08:00:00.000Z' },
         },
       ],
-      { rename: () => undefined, remove: () => undefined },
+      { rename: () => undefined, remove: () => undefined, keep: () => undefined },
     )
     const shown = [list.textContent, ...list.descendants().map((e) => e.getAttribute('aria-label'))]
     expect(unlocalizedWords(shown.join(' '), ['Pixel'])).toEqual([])
-    expect(list.descendants().filter((e) => e.getAttribute('aria-label'))).toHaveLength(3)
+    expect(list.descendants().filter((e) => e.getAttribute('aria-label'))).toHaveLength(9)
   })
 })

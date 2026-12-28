@@ -140,5 +140,11 @@ struct MainTabsView: View {
         }
         .tint(Palette.accent)
         .onChange(of: model.reviewRequest) { _ in requestReview() }
+        // "Send from this phone" (P-32): a step of its own after pairing, and the same screen
+        // from "Show me how", Settings and the reminder. Over the tabs, like a setup step.
+        .fullScreenCover(isPresented: $model.sendGuideShowing) {
+            SendGuideView()
+                .environmentObject(model)
+        }
     }
 }
